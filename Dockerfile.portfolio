@@ -9,6 +9,7 @@ FROM maven:3.9-eclipse-temurin-21 AS backend
 WORKDIR /src
 COPY . .
 COPY --from=frontend /ui/dist/dashboard/browser/ mcp-server/src/main/resources/static/
+RUN java scripts/GenerateRepositoryCatalog.java . mcp-server/src/main/resources/repository-types.tsv
 RUN mvn -B -pl mcp-server -am package -DskipTests
 
 FROM eclipse-temurin:21-jre

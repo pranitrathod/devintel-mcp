@@ -7,3 +7,7 @@ The full private microservices system remains on iteration-2, with Kafka, pgvect
 Build: docker build -f Dockerfile.portfolio -t devintel-portfolio .
 Run: docker run --rm -p 8080:8080 devintel-portfolio
 Open http://localhost:8080 and use the investigation form. MCP endpoint: http://localhost:8080/mcp.
+
+## Java source intelligence
+
+Ask "Which Java classes are used in this project?" in the web interface, or invoke the read-only `list_java_classes` MCP tool. The portfolio Docker build uses the JDK parser to generate an exact snapshot of named top-level and member Java declarations across main sources (classes, interfaces, records, enums and annotations). It reports fully qualified names, paths and source lines; excludes tests, local/anonymous types and third-party dependencies. The GitHub links target the portfolio branch, so line numbers may move after later commits. No runtime GitHub credentials, source uploads, or LLM needed. Other engineering questions still use the synthetic runbook retrieval path. This is not arbitrary-repository analysis or method-level code understanding.

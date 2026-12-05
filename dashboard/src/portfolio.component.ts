@@ -33,6 +33,7 @@ export class PortfolioComponent {
   error = '';
   readonly endpoint = location.origin + '/mcp';
   readonly examples = [
+    'Which Java classes are used in this project?',
     'HikariCP connection pool exhaustion',
     'Kafka consumer lag',
     'Duplicate event processing',
@@ -79,6 +80,10 @@ export class PortfolioComponent {
       this.elapsed = Math.round(performance.now() - started);
       this.busy = false;
     }
+  }
+
+  sourceUrl(hit: Evidence): string {
+    return 'https://github.com/pranitrathod/devintel-mcp/blob/render-portfolio/' + hit.documentId.slice(4);
   }
 
   private async rpc(method: string, params: object, notification = false): Promise<unknown> {

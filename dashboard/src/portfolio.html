@@ -5,7 +5,7 @@
 <main>
   <div class="eyebrow">DEVELOPER INTELLIGENCE / LIVE PORTFOLIO</div>
   <h1>Find the evidence.<br><span class="accent">Resolve the incident.</span></h1>
-  <p class="intro">Explore a real Java Spring AI MCP server with eight synthetic engineering runbooks. Every investigation below executes actual JSON-RPC tool calls.</p>
+  <p class="intro">Explore a real Java Spring AI MCP server with eight synthetic engineering runbooks and an exact build-time Java type catalog. Every investigation below executes actual JSON-RPC tool calls.</p>
   <div class="metrics">
     <article><small>PUBLIC RUNBOOKS</small><b>08</b></article>
     <article><small>TOOLS DISCOVERED</small><b>{{ tools.length }}</b></article>
@@ -24,8 +24,9 @@
         <h3>{{ hits.length }} retrieved sources</h3>
         <p *ngIf="!hits.length" class="muted">No matching evidence. Try another question.</p>
         <article class="source" *ngFor="let hit of hits">
-          <div class="source-meta"><span>{{ hit.category }} · {{ hit.documentId }}</span><b>{{ hit.similarity | number:'1.2-2' }} cosine</b></div>
+          <div class="source-meta"><span>{{ hit.category }} · {{ hit.documentId }}</span><b>{{ hit.category === 'Source code' ? 'Exact declaration' : ((hit.similarity | number:'1.2-2') + ' cosine') }}</b></div>
           <h3>{{ hit.title }}</h3><p class="answer">{{ hit.text }}</p>
+          <a *ngIf="hit.category === 'Source code'" [href]="sourceUrl(hit)" target="_blank" rel="noopener noreferrer">Inspect Java source ↗</a>
         </article>
       </div>
     </section>
@@ -37,7 +38,7 @@
       <h3>Discovered capabilities</h3>
       <div class="doc" *ngFor="let tool of tools"><code>{{ tool }}</code><span class="status ready">READ ONLY</span></div>
       <h3>Connect an external MCP client</h3>
-      <p class="muted">Streamable HTTP · stateless · public synthetic data only.</p>
+      <p class="muted">Streamable HTTP · stateless · public synthetic runbooks and source metadata.</p>
       <pre>{{ endpoint }}</pre>
       <h3>Deployment trade-off</h3>
       <p class="muted">This free public lab uses sparse TF-IDF vector retrieval, not neural embeddings. Generation runs in your connected AI client. The full private Docker stack implements Kafka ingestion, pgvector, neural embeddings and Ollama chat.</p>
