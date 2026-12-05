@@ -1,6 +1,64 @@
-<header><div class="brand"><span class="logo">D</span><div><strong>devintel<span class="accent">.</span></strong><small>ENGINEERING INTELLIGENCE</small></div></div><span class="tag">LOCAL DEVELOPMENT</span></header>
-<main><div class="eyebrow">KNOWLEDGE WORKSPACE / 01</div><h1>Make engineering<br>knowledge <span class="accent">actionable.</span></h1><p class="intro">Semantic retrieval and grounded answers through your own Model Context Protocol server.</p>
-<div class="metrics"><article><small>DOCUMENTS</small><b>{{docs.length}}</b></article><article><small>INDEXED & READY</small><b>{{ready}}</b></article><article><small>TRANSPORT</small><b class="transport">MCP / HTTP</b></article></div>
-<div class="columns"><section><div class="eyebrow">01 / AI INVESTIGATION</div><h2>Ask your knowledge base</h2><label for="question">Engineering question</label><textarea id="question" [(ngModel)]="question" rows="3" maxlength="2000"></textarea><button (click)="ask()" [disabled]="busy||!question.trim()">{{busy?'Investigating…':'Investigate with AI →'}}</button><p *ngIf="error" class="error">{{error}}</p><div *ngIf="answer as a" class="result"><div class="eyebrow">MCP TOOL: {{a.tool}}</div><h3>Investigation</h3><p class="answer">{{a.answer}}</p><details><summary>Retrieved evidence (actual tool response)</summary><pre>{{a.evidence}}</pre></details></div></section>
-<section><div class="eyebrow">02 / KNOWLEDGE BASE</div><h2>Ingest a runbook</h2><label for="title">Document title</label><input id="title" [(ngModel)]="title" maxlength="200" placeholder="Database connection pool runbook"><label for="body">Document text</label><textarea id="body" [(ngModel)]="body" rows="6" maxlength="50000" placeholder="Paste technical documentation or incident notes…"></textarea><button class="secondary" (click)="upload()" [disabled]="uploading||!title.trim()||!body.trim()">{{uploading?'Submitting…':'Queue for indexing'}}</button><h3>Document inventory</h3><p *ngIf="!docs.length" class="muted">No documents yet. Upload a runbook to begin.</p><div class="doc" *ngFor="let d of docs"><span>{{d.title}}</span><span class="status" [class.ready]="d.status==='READY'">{{d.status}}</span></div></section></div></main>
-<footer>DEVINTEL / v0.1 · LOCAL PROTOTYPE · JAVA + SPRING AI + KAFKA + PGVECTOR</footer>
+<header>
+  <div class="brand">
+    <span class="logo">D</span>
+    <div><strong>devintel<span class="accent">.</span></strong><small>ENGINEERING INTELLIGENCE</small></div>
+  </div>
+  <span class="tag">{{ connected ? 'KNOWLEDGE API ONLINE' : 'KNOWLEDGE API UNAVAILABLE' }}</span>
+</header>
+
+<main>
+  <div class="eyebrow">PRIVATE ENGINEERING WORKSPACE / 02</div>
+  <h1>From production signals<br>to <span class="accent">grounded answers.</span></h1>
+  <p class="intro">Investigate engineering questions using semantic retrieval and your own MCP server.</p>
+  <div class="metrics">
+    <article><small>DOCUMENTS</small><b>{{ documents.length }}</b></article>
+    <article><small>INDEXED &amp; READY</small><b>{{ ready }}</b></article>
+    <article><small>INGESTION QUEUE</small><b>{{ pending }}</b></article>
+  </div>
+  <p *ngIf="error" class="error" role="alert">{{ error }}</p>
+  <p *ngIf="notice" class="accent" role="status">{{ notice }}</p>
+
+  <div class="columns">
+    <section>
+      <div class="eyebrow">01 / INVESTIGATION</div>
+      <h2>Ask your knowledge base</h2>
+      <label for="question">Engineering question</label>
+      <textarea id="question" [(ngModel)]="question" rows="4" maxlength="2000"></textarea>
+      <button (click)="ask()" [disabled]="busy || !question.trim()">{{ busy ? 'Investigating…' : 'Investigate with AI →' }}</button>
+      <div *ngIf="result as investigation" class="result">
+        <div class="eyebrow">ACTUAL MCP CALL · {{ investigation.tool }}</div>
+        <p class="muted">Retrieval {{ investigation.retrievalMs }} ms · Generation {{ investigation.generationMs }} ms</p>
+        <h3>Investigation</h3>
+        <p class="answer">{{ investigation.answer }}</p>
+        <h3>Retrieved evidence · {{ sources.length }} sources</h3>
+        <div class="doc" *ngFor="let source of sources">
+          <div>
+            <strong>{{ source.title }}</strong>
+            <p class="answer">{{ source.text }}</p>
+            <small>{{ source.documentId }} / chunk {{ source.chunk }}</small>
+          </div>
+          <span class="status ready">{{ source.similarity | number:'1.2-2' }}</span>
+        </div>
+        <details><summary>Request trace</summary><pre>{{ investigation.requestId }}</pre></details>
+      </div>
+    </section>
+
+    <section>
+      <div class="eyebrow">02 / KNOWLEDGE BASE</div>
+      <h2>Index a runbook</h2>
+      <button class="secondary" (click)="loadExample()">Load example runbook</button>
+      <label for="title">Document title</label>
+      <input id="title" [(ngModel)]="title" maxlength="200">
+      <label for="body">Document text</label>
+      <textarea id="body" [(ngModel)]="body" rows="7" maxlength="50000"></textarea>
+      <button (click)="upload()" [disabled]="uploading || !title.trim() || !body.trim()">{{ uploading ? 'Submitting…' : 'Queue for indexing' }}</button>
+      <h3>Document inventory</h3>
+      <p *ngIf="!documents.length" class="muted">No documents indexed yet.</p>
+      <div class="doc" *ngFor="let document of documents">
+        <span>{{ document.title }}</span>
+        <span class="status" [class.ready]="document.status === 'READY'">{{ document.status }}</span>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>DEVINTEL / v0.2 · JAVA · SPRING AI · MCP · KAFKA · PGVECTOR</footer>

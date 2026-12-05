@@ -37,14 +37,12 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       OLLAMA_URL: http://host.docker.internal:11434
     extra_hosts: ["host.docker.internal:host-gateway"]
-    ports: ["127.0.0.1:8081:8081"]
     depends_on:
       postgres: {condition: service_healthy}
       kafka: {condition: service_healthy}
   mcp-server:
     build: {context: ., dockerfile: mcp-server/Dockerfile}
     environment: {KNOWLEDGE_URL: "http://knowledge-service:8081"}
-    ports: ["127.0.0.1:8082:8082"]
     depends_on: [knowledge-service]
     healthcheck:
       test: [CMD-SHELL, "bash -c 'exec 3<>/dev/tcp/localhost/8082'"]
@@ -58,12 +56,15 @@ services:
       OLLAMA_URL: http://host.docker.internal:11434
       CHAT_MODEL: ${CHAT_MODEL:-qwen2.5:3b}
     extra_hosts: ["host.docker.internal:host-gateway"]
-    ports: ["127.0.0.1:8083:8083"]
     depends_on:
       mcp-server: {condition: service_healthy}
   dashboard:
     build: {context: dashboard}
     ports: ["127.0.0.1:4200:80"]
+    secrets: [dashboard_htpasswd]
     depends_on: [ai-gateway, knowledge-service]
 volumes:
   pgdata:
+secrets:
+  dashboard_htpasswd:
+    file: ./secrets/dashboard.htpasswd

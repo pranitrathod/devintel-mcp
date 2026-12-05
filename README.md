@@ -1,54 +1,56 @@
-# DevIntel MCP
+# DevIntel MCP · v0.2
 
-Local-first engineering knowledge assistant. **Iteration 1 source implementation, not a verified production deployment.**
+Private engineering intelligence workspace built with Java 21, Spring Boot, Spring AI, Angular, Kafka and PostgreSQL/pgvector. This release candidate is not yet certified for public production.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  UI[Angular dashboard] --> G[AI gateway]
-  EXT[External MCP client] --> M[MCP server]
-  G -->|MCP Streamable HTTP| M
-  UI -->|REST upload| K[Knowledge service]
-  M -->|REST semantic search| K
-  K -->|Transactional outbox| Q[Kafka]
-  Q -->|Document ID| W[Ingestion worker inside knowledge service]
-  W --> E[Ollama embedding model]
-  W --> P[(Postgres + pgvector)]
-  K --> P
-  G --> L[Ollama chat model]
+  Browser --> Edge[Nginx authenticated edge]
+  MCPClient[External MCP client] --> Edge
+  Edge --> Gateway[AI gateway]
+  Edge --> MCP[MCP server]
+  Edge --> Knowledge[Knowledge service]
+  Gateway -->|MCP Streamable HTTP| MCP
+  Gateway --> Chat[Ollama chat]
+  MCP -->|REST| Knowledge
+  Knowledge -->|Outbox| Kafka
+  Kafka -->|At least once| Knowledge
+  Knowledge --> Embedding[Ollama embedding]
+  Knowledge --> DB[(Postgres + pgvector)]
 ```
 
-Three Java 21 / Spring Boot 3.5.15 applications, Spring AI 1.1.8. Only the knowledge service owns persistent data; the MCP and AI gateway are stateless business layers (MCP transport can maintain sessions). The gateway explicitly calls a discovered MCP search tool before LLM generation; this is deterministic retrieval, not autonomous agentic tool selection. Search results carry actual evidence and document identifiers; model citations are not yet independently verified.
+Knowledge service owns data and ingestion; MCP server exposes read-only tools; AI gateway orchestrates explicit retrieval then generation. The LLM is not an autonomous tool selector in this release. All three Java applications are independently deployable. Only the edge is published by Compose.
 
-## Run locally
+## Local launch
 
-Install Docker Desktop and Ollama. Make Ollama reachable from Docker (on some hosts set `OLLAMA_HOST=0.0.0.0:11434` before starting Ollama; restrict access using your firewall, never expose it publicly). Download models:
+Requirements: Docker Desktop with Compose, Python 3 and Ollama. Pull the two models first:
 
-```sh
+```bash
 ollama pull nomic-embed-text
 ollama pull qwen2.5:3b
+python scripts/setup.py
 docker compose up --build
 ```
 
-Open http://localhost:4200. Paste `examples/hikari-runbook.txt` into the knowledge form, wait for READY, then ask about HikariCP timeouts. Alternatively run `python scripts/smoke.py` after services and models are ready. Each run creates a new demo document.
+Ollama must be reachable from Docker at host.docker.internal:11434. On some systems configure its bind address and restrict access with the host firewall. Do not expose the Ollama API publicly. Open http://localhost:4200 and sign in as `devintel` with the password you selected. Load the example runbook, queue it, wait for READY, then investigate the default question. Retrieved document IDs, chunk numbers, similarity scores and observed request durations are displayed.
 
-MCP Inspector: `npx @modelcontextprotocol/inspector` → Streamable HTTP → `http://localhost:8082/mcp` → connect → List Tools → `search_documents` with `{"query":"HikariCP connection timeouts"}`. There is also a read-only `list_documents` tool. The dashboard uses real MCP calls, not a simulated response.
+MCP Inspector: `npx @modelcontextprotocol/inspector`. Use Streamable HTTP at `http://localhost:4200/mcp` with an Authorization: Basic header for your configured credentials (not an OAuth token). List tools and call search_documents. Supported tools are search_documents and list_documents. Never share your credential in source or screenshots. Some clients require OAuth and will not support this simple private-demo authentication.
 
-## Engineering choices
+## Security boundary
 
-- Document and outbox insert are one transaction. Poller sends IDs to Kafka, waits for broker acknowledgement, and marks the outbox row published. A crash between publish and commit can produce duplicates. This is at-least-once, not exactly-once.
-- Consumer uses row locking and a transaction; deterministic chunk keys and READY check prevent duplicate vector rows. Retries are bounded and mark a failed document FAILED. A DLT, replay API and backlog alerts are future work. A long transaction holds a lock while the embedding model works; improve with staged batches before scaling.
-- pgvector cosine similarity with HNSW; fixed 768-dimensional model. Model changes require re-embedding. Character splitting is a baseline; token-aware chunking and evaluation are next.
-- No secret model API keys required for local Ollama. Database password is a local-only default. Compose binds exposed ports to loopback.
-- **No authentication yet. Do not publish this build to the internet.** Production requires MCP authorization, service authentication, per-user permissions, rate limits, TLS, audit trail, document upload hardening, and prompt-injection/evidence validation. The prototype tools are read-only and do not execute commands.
+Nginx Basic authentication using bcrypt password hashes, request size limits, per-IP rate limiting, internal-only Java service ports, bounded concurrent LLM requests, read-only MCP tools, input limits and evidence normalization. Use only localhost HTTP or an external TLS reverse proxy. This is a single trusted workspace, NOT multi-tenant RBAC or a complete MCP OAuth authorization implementation. Treat retrieved documents as untrusted; prompt instructions are not a complete prompt-injection defense. Do not upload proprietary data. Model citations still need independent validation.
 
-## Build status
+## Reliability
 
-CI definitions and unit/smoke test source are included. Full dependency resolution, Spring startup, Angular compilation, and end-to-end behavior require external verification; no successful build or live deployment is claimed.
+Document creation and outbox insertion share a transaction. Kafka publishes at least once; row locks and chunk keys protect duplicate deliveries. Retries mark terminal failures. No claim of exactly-once delivery. HNSW indexes cosine distance; the 0.45 relevance threshold is a starting heuristic and needs a labeled evaluation dataset. A long embedding transaction and single-node Kafka remain deliberate demo tradeoffs. No production SLA is claimed.
 
-## Next iteration
+## Verification
 
-Build with CI, fix integration failures, add authentication and tool tracing, evaluate retrieval, add PDF ingestion, lock npm dependencies, then deploy. Do not claim implemented or benchmarked features before verifying them.
+Iteration 1 Java and Angular builds passed GitHub Actions. Iteration 2 adds tests for embedding validation, duplicate ingestion and MCP evidence envelopes. A full smoke script checks indexing and genuine MCP retrieval. Build success alone does not establish runtime correctness. Before public rollout verify the complete stack, TLS, auth boundaries, backup and restore, model costs, timeouts, capacity and monitoring.
 
-References: [Spring AI 1.1 MCP server](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-server-boot-starter-docs.html), [MCP client](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-client-boot-starter-docs.html).
+## Cloud deployment
+
+The Docker Compose stack is suitable for a Linux VM with sufficient RAM for Kafka, Postgres and the model. Keep the backend private and place TLS termination in front of the edge. For separate managed services supply a reachable model endpoint and secured Kafka/Postgres credentials; the current Compose defaults are local-only. Do not deploy only the Angular UI and call the product live.
+
+See [Spring AI MCP docs](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-overview.html).
