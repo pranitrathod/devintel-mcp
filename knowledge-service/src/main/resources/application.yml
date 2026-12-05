@@ -1,0 +1,28 @@
+server:
+  port: 8081
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/devintel}
+    username: ${DB_USER:devintel}
+    password: ${DB_PASSWORD:devintel-local}
+  sql.init.mode: always
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+    consumer:
+      group-id: knowledge-ingestion-v1
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+  ai:
+    model.chat: none
+    ollama:
+      base-url: ${OLLAMA_URL:http://localhost:11434}
+      embedding.options.model: nomic-embed-text
+management.endpoints.web.exposure.include: health,info
