@@ -1,0 +1,4 @@
+Synthetic example — DB connection pool exhaustion.
+Symptoms: HikariPool connection is not available, request timed out; active connections equal maximumPoolSize; increasing HTTP 503 errors.
+Investigation: compare active, idle and pending connections; inspect transaction duration, connection leaks and database CPU. Check recent deployment changes. Do not blindly increase the connection pool: database saturation can worsen.
+Resolution: fix leaked resources using try-with-resources, shorten transactions, optimize slow SQL, and verify recovery with request latency and connection metrics.
