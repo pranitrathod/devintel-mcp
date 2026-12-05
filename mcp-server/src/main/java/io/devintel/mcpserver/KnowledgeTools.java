@@ -9,11 +9,13 @@ import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
+@Profile("!portfolio")
 public class KnowledgeTools {
     private final RestClient knowledge;
     public KnowledgeTools(@Value("${knowledge.url}") String url) {
@@ -32,6 +34,7 @@ public class KnowledgeTools {
     }
 }
 @Configuration
+@Profile("!portfolio")
 class ToolConfiguration {
     @Bean ToolCallbackProvider knowledgeToolProvider(KnowledgeTools tools) {
         return MethodToolCallbackProvider.builder().toolObjects(tools).build();

@@ -1,0 +1,25 @@
+server:
+  port: ${PORT:8080}
+  tomcat:
+    threads:
+      max: 16
+      min-spare: 2
+    max-connections: 128
+    accept-count: 32
+spring:
+  ai:
+    mcp:
+      server:
+        name: devintel-portfolio
+        version: 0.2.0
+        protocol: STATELESS
+        type: SYNC
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

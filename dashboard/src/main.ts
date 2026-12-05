@@ -1,7 +1,4 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideHttpClient } from '@angular/common/http';
-import { AppComponent } from './app.component';
+import { PortfolioComponent } from './portfolio.component';
 
-bootstrapApplication(AppComponent, {
-  providers: [provideHttpClient()]
-}).catch(console.error);
+bootstrapApplication(PortfolioComponent).catch(console.error);
