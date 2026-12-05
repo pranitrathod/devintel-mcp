@@ -1,11 +1,12 @@
 import base64
 import getpass
+import os
 import json
 import time
 import urllib.request
 from pathlib import Path
 
-password = getpass.getpass("DevIntel password: ")
+password = os.environ.get("DEVINTEL_SMOKE_PASSWORD") or getpass.getpass("DevIntel password: ")
 auth = base64.b64encode(("devintel:" + password).encode()).decode()
 base = "http://localhost:4200"
 

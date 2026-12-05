@@ -54,3 +54,7 @@ Iteration 1 Java and Angular builds passed GitHub Actions. Iteration 2 adds test
 The Docker Compose stack is suitable for a Linux VM with sufficient RAM for Kafka, Postgres and the model. Keep the backend private and place TLS termination in front of the edge. For separate managed services supply a reachable model endpoint and secured Kafka/Postgres credentials; the current Compose defaults are local-only. Do not deploy only the Angular UI and call the product live.
 
 See [Spring AI MCP docs](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-overview.html).
+
+### Self-contained model deployment
+
+If Ollama is not installed on the host, run `python scripts/setup.py`, then `docker compose -f compose.yaml -f compose.ollama.yaml up --build -d`. The internal Ollama container downloads models on initial startup; allow sufficient disk, RAM and CPU. `End-to-end MCP smoke` runs the same stack with a smaller chat model in CI. A green smoke run is required before considering the application verified. The workflow definition is not itself proof of a passing runtime test.

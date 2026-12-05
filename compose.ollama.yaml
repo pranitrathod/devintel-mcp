@@ -1,0 +1,42 @@
+# Self-contained CPU-model option for a VM or Docker-capable development host.
+services:
+  ollama:
+    image: ollama/ollama:0.12.11
+    volumes:
+      - modeldata:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  model-init:
+    image: ollama/ollama:0.12.11
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      CHAT_MODEL: ${CHAT_MODEL:-qwen2.5:3b}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        ollama pull nomic-embed-text
+        ollama pull "$$CHAT_MODEL"
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  knowledge-service:
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    depends_on:
+      model-init:
+        condition: service_completed_successfully
+
+  ai-gateway:
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    depends_on:
+      model-init:
+        condition: service_completed_successfully
+
+volumes:
+  modeldata:

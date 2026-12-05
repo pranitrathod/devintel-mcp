@@ -1,0 +1,47 @@
+name: End-to-end MCP smoke
+on:
+  push:
+    branches: [iteration-2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CHAT_MODEL: qwen2.5:1.5b
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate temporary private workspace credential
+        shell: bash
+        run: |
+          mkdir -p secrets
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          printf '%s\n' "$password" | docker run --rm -i httpd:2.4-alpine htpasswd -niB devintel > secrets/dashboard.htpasswd
+          echo "DEVINTEL_SMOKE_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Validate and launch services
+        run: |
+          docker compose -f compose.yaml -f compose.ollama.yaml config --quiet
+          docker compose -f compose.yaml -f compose.ollama.yaml up --build -d
+      - name: Check readiness and authentication
+        shell: bash
+        run: |
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent --max-time 5 --user "devintel:$DEVINTEL_SMOKE_PASSWORD" http://localhost:4200/api/knowledge/documents >/dev/null; then
+              break
+            fi
+            sleep 5
+          done
+          curl --fail --silent --max-time 10 --user "devintel:$DEVINTEL_SMOKE_PASSWORD" http://localhost:4200/api/knowledge/documents >/dev/null
+          code="$(curl --silent --max-time 10 --output /dev/null --write-out '%{http_code}' http://localhost:4200/api/knowledge/documents)"
+          test "$code" = 401
+      - name: Exercise real indexing, retrieval and generation
+        run: python3 scripts/smoke.py
+      - name: Collect diagnostics
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.ollama.yaml logs --tail=100
+      - name: Stop test stack
+        if: always()
+        run: docker compose -f compose.yaml -f compose.ollama.yaml down -v
