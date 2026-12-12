@@ -6,17 +6,97 @@ function add(parent,tag,text,style) {
   parent.append(item);
   return item;
 }
-const panels=[...document.querySelectorAll('section')];
-for(const panel of panels){
-  const tab=add(select('nav'),'button',panel.querySelector('h1').textContent);
-  tab.onclick=()=>{
-    panels.forEach(p=>p.hidden=p!==panel);
-    for(const b of select('nav').children)b.setAttribute('aria-pressed',b===tab);
-  };
+const paths={
+  panel:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16',
+  layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+  plus:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6 6 18',
+  folder:'M3 5h7l2 3h9v11H3Z',
+  folderPlus:'M3 5h7l2 3h9v11H3ZM12 11v5m-2.5-2.5h5',
+  swap:'m8 9 4-4 4 4m-8 6 4 4 4-4',down:'m6 9 6 6 6-6',
+  chat:'M6 4h12q3 0 3 3v8q0 3-3 3H9l-6 3V7q0-3 3-3Z',
+  code:'m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+  database:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+  terminal:'M3 4h18v16H3ZM7 9l3 3-3 3m6 0h4',
+  help:'M12 3a9 9 0 1 0 .01 0M9.5 9a2.6 2.6 0 1 1 4 2.2Q12 12 12 13.5M12 17v.1',
+  laptop:'M5 5h14v11H5ZM2 19h20',
+  sun:'M12 8a4 4 0 1 0 .01 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
+  chip:'M5 5h14v14H5ZM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  up:'M12 20V4m-7 7 7-7 7 7', arrow:'M6 18 18 6M7 6h11v11',
+  lock:'M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+  search:'M10 3a7 7 0 1 0 .01 0M15 15l6 6',
+  refresh:'M20 10a8 8 0 1 0-2 8M20 4v6h-6',
+  play:'m6 4 13 8-13 8Z',upload:'M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6',
+  flow:'M4 3h6v5H4ZM14 16h6v5h-6ZM7 8v4h10v4M4 16h6v5H4Zm3-4v4'
+};
+function icon(name){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const line=document.createElementNS(svg.namespaceURI,'path');
+  for(const [attr,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true}))svg.setAttribute(attr,value);
+  line.setAttribute('d',paths[name]);
+  svg.append(line);
+  return svg;
 }
-select('nav button').click();
+document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.icon)));
+const phone=matchMedia('(max-width:860px)');
+function sidebar(open){
+  document.body.classList.toggle('open',phone.matches&&open);
+  document.body.classList.toggle('compact',!phone.matches&&!open);
+  select('#shade').hidden=!phone.matches||!open;
+  select('#rail').inert=phone.matches&&!open;
+}
+phone.onchange=()=>sidebar(!phone.matches);
+sidebar(!phone.matches);
+select('#menu').onclick=()=>{sidebar(true);select('#collapse').focus()};
+select('#shade').onclick=select('#collapse').onclick=()=>{sidebar(false);select('#menu').focus()};
+function openView(id){
+  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);
+  document.querySelectorAll('[data-view]').forEach(b=>{
+    if(b.dataset.view===id){
+      b.setAttribute('aria-current','page');
+      select('#page').textContent=b.textContent;
+    }else b.removeAttribute('aria-current');
+  });
+  if(phone.matches)sidebar(false);
+  window.scrollTo(0,0);
+  if(id==='ask'&&thread.childElementCount)promptBox.focus();
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
+function theme(light){
+  document.documentElement.classList.toggle('light',light);
+  const button=select('#theme');
+  button.replaceChildren(icon(light?'moon':'sun'));
+  button.title=light?'Switch to dark theme':'Switch to light theme';
+  button.setAttribute('aria-label',button.title);
+  window.dispatchEvent(new Event('appearance'));
+}
+theme(localStorage.getItem('devintel-theme')==='light');
+select('#theme').onclick=()=>{
+  const light=!document.documentElement.classList.contains('light');
+  localStorage.setItem('devintel-theme',light?'light':'dark');
+  theme(light);
+};
+const importer=select('#importer');
+function openImport(){
+  if(phone.matches)sidebar(false);
+  select('#importStatus').replaceChildren();
+  importer.showModal();
+  select('#location').focus();
+}
+document.querySelectorAll('[data-import]').forEach(b=>b.onclick=openImport);
+select('#fixture').onclick=()=>{select('#location').value='src/test/java/devintel/example'};
+select('#help').onclick=()=>select('#guide').showModal();
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+let timer;
+function notify(message){
+  const box=select('#toast');
+  box.textContent=message;
+  box.hidden=false;
+  clearTimeout(timer);
+  timer=setTimeout(()=>box.hidden=true,4000);
+}
 const examples={
-  'Asset lookup':select('#query textarea').value,
+  'Asset lookup':'Get me all the details from RM_ASSET_MASTER where asset ID is 100245.',
   'Three tables':'Join rm_asset_master with order_details and order_master for asset_id 100245. Show asset_name and order_master.order_id',
   'Group by':'Count assets by status in rm_asset_master',
   'Duplicates':'Find duplicate external_id in rm_tech_instance',
@@ -83,7 +163,6 @@ function bind(id,path,display){
     }finally{button.disabled=false;}
   };
 }
-bind('import','source/import',(out,r)=>{out.textContent=r.declarations+' declarations indexed.'; select('#source article').replaceChildren();resetView(); workspace();});
 bind('search','source/search',showEvidence);
 bind('schema','schema',showSchema);
 bind('query','query',showResult);
@@ -95,7 +174,7 @@ function resetView(){
   promptBox.value='';
 }
 function busy(value){
-  for(const button of document.querySelectorAll('#chat button,#project button,#clear,#import button'))button.disabled=value;
+  for(const button of document.querySelectorAll('#chat button,#project button,#clear,[data-import],#suggestions button'))button.disabled=value;
   promptBox.disabled=value;
 }
 async function request(path,body,method='POST'){
@@ -105,53 +184,134 @@ async function request(path,body,method='POST'){
   if(!response.ok)throw Error(data.detail||'Request failed ('+response.status+')');
   return data;
 }
+let workspaceInfo;
+const shortcuts=[
+  ['layers','Understand the project','Explore the architecture','How does this project work?'],
+  ['flow','Trace an API','Follow a request through code','Explain the request flow and validation for '],
+  ['database','Explore tables','Find database mappings','Which tables are used in this project?']
+];
+for(const [image,title,caption,text] of shortcuts){
+  const card=add(select('#suggestions'),'button');
+  add(card,'span',null,'tile').append(icon(image));
+  add(card,'b',title);
+  add(card,'small',caption);
+  card.append(icon('arrow'));
+  card.onclick=()=>fillPrompt(text);
+}
+function fillPrompt(text){
+  if(promptBox.disabled)return;
+  openView('ask');
+  promptBox.value=text;
+  promptBox.focus();
+  promptBox.setSelectionRange(text.length,text.length);
+}
 async function workspace(){
+  const health=select('#health');
   try{
-    const info=await request('chat',null,'GET');
-    statusLine.textContent=(info.declarations?info.declarations+' indexed declarations':'No project imported')+' · Reader target '+info.database;
-    const examples=select('#suggestions');
-    examples.replaceChildren();
-    const suggestions=['How does this project work?','Which tables are used?'];
-    if(info.tables.length){
-      const table=info.tables[0];
-      suggestions.push('Where is '+table+' used and show me 5 rows from '+table);
-    }
-    for(const question of suggestions)add(examples,'button',question).onclick=()=>{promptBox.value=question;promptBox.focus()};
-  }catch(error){statusLine.textContent=error.message;}
+    workspaceInfo=await request('chat',null,'GET');
+    const info=workspaceInfo;
+    const name=info.declarations?(sessionStorage.getItem('devintel-label')||'Java project'):'Choose project';
+    select('#projectName').textContent=select('#scopeName').textContent=name;
+    statusLine.textContent=info.declarations?info.declarations+' declarations':'No active index';
+    select('#target').textContent=info.database;
+    health.textContent='Server online';
+    health.classList.add('online');
+  }catch(error){
+    workspaceInfo=null;
+    health.textContent='Server unavailable';
+    health.classList.remove('online');
+    statusLine.textContent='Index unavailable';
+    notify(error.message);
+  }
+}
+function resetChat(){
+  resetView();
+  select('#ask').classList.remove('started');
+  select('#history').replaceChildren();
+  select('#recent').hidden=true;
 }
 select('#project').onsubmit=async event=>{
   event.preventDefault();
-  busy(true);statusLine.textContent='Reading Java files and building the index…';
+  const path=select('#location').value.trim();
+  if(!path)return;
+  const out=select('#importStatus');
+  out.textContent='Reading Java files and building the index…';
+  out.className='pending';
+  busy(true);
+  const keepOpen=e=>e.preventDefault();
+  importer.addEventListener('cancel',keepOpen);
+  importer.querySelector('.close').disabled=true;
   try{
-    await request('source/import',{path:select('#project input').value.trim()});
-    resetView();
+    const draft=workspaceInfo?.declarations?'':promptBox.value;
+    const result=await request('source/import',{path});
+    const label=path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.git$/,'');
+    sessionStorage.setItem('devintel-label',label&&label!=='.'?label:'Local project');
+    resetChat();
+    promptBox.value=draft;
     select('#source article').replaceChildren();
+    select('#search input').value='';
+    importer.close();
+    openView('ask');
     await workspace();
-  }catch(error){statusLine.textContent=error.message;}
-  finally{busy(false);}
+    notify(result.declarations+' declarations indexed');
+  }catch(error){out.className='error';out.textContent=error.message;}
+  finally{
+    importer.removeEventListener('cancel',keepOpen);
+    importer.querySelector('.close').disabled=false;
+    busy(false);
+  }
 };
 select('#clear').onclick=async()=>{
-  try{await request('chat',null,'DELETE');resetView();await workspace();}
-  catch(error){statusLine.textContent=error.message;}
+  busy(true);
+  try{
+    await request('chat',null,'DELETE');
+    resetChat();
+    openView('ask');
+    await workspace();
+  }catch(error){notify(error.message);}
+  finally{busy(false);promptBox.focus();}
 };
+document.addEventListener('keydown',event=>{
+  if(select('dialog[open]'))return;
+  if(event.key==='Escape'&&phone.matches)sidebar(false);
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){
+    event.preventDefault();
+    select('#clear').click();
+  }
+});
 promptBox.onkeydown=event=>{
-  if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();select('#chat').requestSubmit();}
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
+    event.preventDefault();
+    select('#chat').requestSubmit();
+  }
 };
+function remember(question){
+  const history=select('#history');
+  const button=add(history,'button',question);
+  button.title=question;
+  button.onclick=()=>fillPrompt(question);
+  history.prepend(button);
+  if(history.childElementCount>5)history.lastChild.remove();
+  select('#recent').hidden=false;
+}
 select('#chat').onsubmit=async event=>{
   event.preventDefault();
   const question=promptBox.value.trim();
-  if(!question)return;
+  if(!question||promptBox.disabled)return;
+  if(!workspaceInfo)await workspace();
+  if(!workspaceInfo)return;
+  if(!workspaceInfo.declarations){openImport();return;}
   busy(true);
+  select('#ask').classList.add('started');
+  remember(question);
   add(thread,'div',question,'question');
-  const turn=add(thread,'article','Reading the project and checking your request…');
+  const turn=add(thread,'article','Checking your project…','pending');
   turn.scrollIntoView({block:'nearest'});
   try{
     const reply=await request('chat',{question});
     turn.replaceChildren();
-    if(reply.answer){
-      add(turn,'small','DEVINTEL');
-      add(turn,'p',reply.answer);
-    }
+    add(turn,'small','DEVINTEL');
+    if(reply.answer)add(turn,'p',reply.answer);
     reply.warnings.forEach(message=>add(turn,'p',message,'error'));
     if(reply.data){
       add(turn,'h3',reply.database);
@@ -164,6 +324,13 @@ select('#chat').onsubmit=async event=>{
     }
     promptBox.value='';
   }catch(error){turn.replaceChildren();add(turn,'p',error.message,'error');}
-  finally{busy(false);turn.scrollIntoView({block:'start'});}
+  finally{
+    turn.className='';
+    busy(false);
+    if(!select('#ask').hidden){
+      turn.scrollIntoView({block:'start'});
+      promptBox.focus({preventScroll:true});
+    }
+  }
 };
 workspace();

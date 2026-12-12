@@ -1,41 +1,100 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DevIntel · Local workspace</title>
-<link rel="stylesheet" href="style.css"><script defer src="app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevIntel · Project chat</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+<script defer src="stack.js"></script>
 </head>
 <body>
-<header><strong><i>di</i> DevIntel</strong><span>Local workspace</span></header>
-<nav aria-label="Tools"></nav>
+<div id="shade" hidden></div>
+<aside id="rail">
+  <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="#56edcc" d="m17 1 16 8-16 8L1 9Z"/><path fill="#29bdaa" d="m1 13 16 8 16-8v5l-16 8-16-8Z"/><path fill="#207f80" d="m1 22 16 8 16-8v4l-16 8-16-8Z"/></svg>DevIntel<button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
+  <button id="clear" class="primary" data-icon="plus">New chat<kbd>Ctrl K</kbd></button>
+  <h2>Project</h2>
+  <button id="active" class="project" data-import><span class="tile" data-icon="folder"></span><span class="projectLabel"><b id="projectName">Local workspace</b><small id="status">Checking index…</small></span><span data-icon="swap"></span></button>
+  <button class="link" data-import data-icon="folderPlus">Import project</button>
+  <h2>Workspace</h2>
+  <nav aria-label="Tools">
+    <button data-view="ask" data-icon="chat" aria-current="page">Project chat</button>
+    <button data-view="source" data-icon="code">Source explorer</button>
+    <button data-view="database" data-icon="database">Database explorer</button>
+    <button data-view="sql" data-icon="terminal">SQL workspace</button>
+  </nav>
+  <div id="recent" hidden><h2>Recent prompts</h2><div id="history"></div></div>
+  <div class="railEnd">
+    <button class="link" id="help" data-icon="help">Quick guide</button>
+    <div class="account"><span class="tile" data-icon="laptop"></span><div><b>Local workspace</b><small id="target">PostgreSQL</small></div></div>
+  </div>
+</aside>
 <main>
-<section id="ask">
-<small>PROJECT CHAT</small><h1>Ask DevIntel</h1>
-<p>Import a Java project once. Ask how it works, request records from the connected database, or do both together.</p>
-<form id="project"><input name="path" aria-label="Project folder or GitHub URL" placeholder="Local project folder or https://github.com/owner/repo" required><button>Import project</button></form>
-<div class="context"><span id="status" role="status">Checking workspace…</span><button id="clear" type="button">New chat</button></div>
-<div id="conversation" aria-live="polite"></div>
-<div id="suggestions"></div>
-<form id="chat"><textarea name="question" maxlength="1000" aria-label="Ask about code or records" placeholder="How does this project work?" required></textarea><button>Send</button></form>
-</section>
-<section id="source" hidden>
-<small>01 &nbsp; / &nbsp; JAVA INDEX</small><h1>Source Code Explorer</h1>
-<p>Index a folder under SOURCE_ROOT or a GitHub URL. Each successful import replaces the current index.</p>
-<form id="import"><input aria-label="Project location" name="path" value="src/test/java/devintel/example" required><button>Import project</button></form>
-<div role="status" id="importStatus"></div>
-<form id="search"><input name="question" aria-label="Search source" placeholder="Class, endpoint, table or method" required><button>Find evidence</button></form>
-<article></article>
-</section>
-<section id="database" hidden>
-<small>02 &nbsp; / &nbsp; POSTGRESQL</small><h1>Database Explorer</h1>
-<p>Inspect the allowed tables, views and foreign keys for the configured reader.</p>
-<form id="schema"><button>Connect &amp; refresh</button></form><article></article>
-</section>
-<section id="sql" hidden>
-<small>04 &nbsp; / &nbsp; READ ONLY</small><h1>SQL Workspace</h1>
-<p>Describe the data you need. Validated plans run with a 100-row cap. Drafts never run.</p>
-<form id="query"><textarea name="question" aria-label="Data question" required>Get me all the details from RM_ASSET_MASTER where asset ID is 100245.</textarea><button>Generate &amp; run</button></form>
-<div id="examples"></div><article></article>
-</section>
+  <header>
+    <button class="icon" id="menu" aria-label="Open sidebar" data-icon="panel"></button>
+    <span data-icon="layers" class="crumb"></span><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Project chat</b>
+    <span id="health" role="status">Checking</span>
+    <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
+  </header>
+  <section id="ask">
+    <div id="welcome">
+      <canvas id="stack" width="1600" height="440" aria-hidden="true"></canvas>
+      <h1>Ask <span>DevIntel</span></h1>
+      <p>Explore your codebase, trace API flows, and query your database.</p>
+    </div>
+    <div id="conversation" aria-live="polite"></div>
+    <div id="composer">
+      <form id="chat">
+        <textarea name="question" maxlength="1000" aria-label="Ask about code or records" placeholder="Ask anything about your project…" required></textarea>
+        <div class="tools">
+          <button class="icon" type="button" data-import data-icon="plus" aria-label="Import project"></button>
+          <button id="scope" data-icon="folder" type="button" data-import><span id="scopeName">Choose project</span><span data-icon="down"></span></button>
+          <span class="local" data-icon="chip">Local AI</span>
+          <button class="primary" id="send" aria-label="Send" data-icon="up"></button>
+        </div>
+      </form>
+      <div id="suggestions"></div>
+      <div class="note" data-icon="lock">Local inference <span>·</span> Read-only database access</div>
+    </div>
+  </section>
+  <section id="source" class="tool" hidden>
+    <span class="tile" data-icon="code"></span><h1>Source explorer</h1>
+    <p>Find Java classes, endpoints, tables and their callers in the current index.</p>
+    <button class="secondary" data-import data-icon="folderPlus">Import project</button>
+    <form id="search"><input name="question" aria-label="Search source" placeholder="Search for a method, class or table" required><button class="primary" data-icon="search">Search</button></form>
+    <article></article>
+  </section>
+  <section id="database" class="tool" hidden>
+    <span class="tile" data-icon="database"></span><h1>Database explorer</h1>
+    <p>Inspect tables, views, keys and indexes available to the configured reader.</p>
+    <form id="schema"><button class="primary" data-icon="refresh">Connect &amp; refresh</button></form><article></article>
+  </section>
+  <section id="sql" class="tool" hidden>
+    <span class="tile" data-icon="terminal"></span><h1>SQL workspace</h1>
+    <p>Validated reads return up to 100 rows. Preview queries never run.</p>
+    <form id="query"><textarea name="question" maxlength="1000" aria-label="Data question" required placeholder="Describe the records you need…"></textarea><button class="primary" data-icon="play">Generate &amp; run</button></form>
+    <h3>Sample asset database</h3><div id="examples"></div><article></article>
+  </section>
 </main>
+<dialog id="importer" aria-labelledby="import-title">
+  <button class="icon close" data-icon="close" aria-label="Close"></button>
+  <h3 id="import-title">Import project</h3>
+  <p>Use a GitHub repository or a directory inside your configured source root. A successful import replaces the active index and clears this chat.</p>
+  <form id="project">
+    <label for="location">GitHub URL or local folder</label>
+    <input id="location" name="path" maxlength="1000" required placeholder="https://github.com/owner/repository">
+    <button type="button" class="link" id="fixture" data-icon="code">Use sample order project</button>
+    <div role="status" id="importStatus"></div>
+    <button class="primary" data-icon="upload">Import project</button>
+  </form>
+</dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <button class="icon close" data-icon="close" aria-label="Close"></button>
+  <h3 id="guide-title">Quick guide</h3>
+  <p>Import a project, then ask about code or data in the same message. The database connection comes from your server settings. Importing a repository leaves it unchanged.</p>
+  <p>For the built-in demo, import the sample order project and ask “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”.</p>
+  <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K for a new chat. Recent prompts stay in this tab until you clear the chat or reload.</p>
+  <button id="motion" class="secondary" data-icon="layers">Pause animation</button>
+</dialog>
+<div id="toast" role="status" hidden></div>
 </body></html>
