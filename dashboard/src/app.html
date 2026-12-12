@@ -2,13 +2,15 @@
 <aside>
   <div class="brand"><svg viewBox="0 0 32 32"><path d="M4 6h12a10 10 0 1 1 0 20H4l6-10z" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="17" cy="16" r="3"/></svg> DevIntel <small>2.0</small></div>
   <nav>
-    <button [class.active]="page==='Incidents'" (click)="page='Incidents'"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Incidents</button>
-    <button [class.active]="page==='Code explorer'" (click)="page='Code explorer'"><svg viewBox="0 0 24 24"><path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></svg>Code explorer</button>
+    <button [class.active]="page==='Incidents'" (click)="go('Incidents')"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Incidents</button>
+    <button [class.active]="page==='Code explorer'" (click)="go('Code explorer')"><svg viewBox="0 0 24 24"><path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></svg>Code explorer</button>
+    <button [class.active]="page==='Ask DevIntel'" (click)="askAbout('')"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h4"/></svg>Ask DevIntel</button>
+    <button [class.active]="page==='Service health'" (click)="go('Service health')"><svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V4M16 18v-6M22 18V7"/></svg>Service health</button>
     @if(!demo){<button (click)="page='Knowledge'" [class.active]="page==='Knowledge'">Knowledge</button><button (click)="page='Investigate'" [class.active]="page==='Investigate'">Investigate</button>}
   </nav>
   <div class="recent"><small>RECENT INCIDENTS</small>
     @for(v of views;track v.incident.id){
-      <button (click)="select(v.incident.id);page='Incidents'" [class.chosen]="current.id===v.incident.id">
+      <button (click)="select(v.incident.id);go('Incidents')" [class.chosen]="current.id===v.incident.id">
         <span><i [class.ok]="!v.incident.triggers.length"></i>{{v.incident.id.slice(0,12)}}</span>
         <em>{{v.incident.investigation.hypotheses.at(0)?.cause||'Telemetry window'}}</em>
       </button>
@@ -23,6 +25,11 @@
   <button class="theme" (click)="light=!light" aria-label="Toggle theme">{{light?'☾':'☼'}}</button></div>
 </header>
 <main>
+@if(page==='Service health'){<health-replay [demo]="demo" (investigate)="select('INC-1042');go('Incidents')"/>}
+@if(page==='Ask DevIntel'){
+  @if(graph){<ask-code [graph]="graph" [refName]="codeRef" [initial]="seed" [demo]="demo" [token]="token"/>}
+  @else {<p>{{error||'Loading source index…'}}</p>}
+}
 @if(loadError){<p class="error">{{loadError}} <button (click)="reload()">Retry</button></p>}
 @if(loading){<p>Loading incident telemetry…</p>}
 @if(page==='Incidents'&&current){
@@ -124,7 +131,7 @@
     <section><h2>Types · {{graph.units.length}}</h2><input placeholder="Find class, method or API" [(ngModel)]="filter">
     <div class="types">@for(u of matches;track $index){<button [class.active]="u===unit" (click)="inspect(u)">{{u.name}}<em>{{u.path.split('/')[0]}}</em></button>}@empty{<p>No matching types.</p>}</div></section>
     @if(unit){<section><small>STATIC ANALYSIS</small><h1>{{unit.name}}</h1><code>{{unit.path}}</code>
-      <h3>API flow</h3>@for(r of unit.routes;track $index){<article><b>{{r.mapping}}</b><p>↳ {{r.method}}() · line {{r.line}}</p><code>{{r.calls.join(' → ')||'No direct scoped calls'}}</code></article>}@empty{<p>No mapped methods on this type.</p>}
+      <div class="suggestions"><button class="primary" (click)="askAbout('Explain '+unit.name+'.java')">Explain this class ↗</button></div><h3>API flow</h3>@for(r of unit.routes;track $index){<article><b>{{r.mapping}}</b><p>↳ {{r.method}}() · line {{r.line}}</p><code>{{r.calls.join(' → ')||'No direct scoped calls'}}</code><div><button class="link" (click)="askAbout('Which tables does '+r.mapping+' use?')">Trace tables and calls →</button></div></article>}@empty{<p>No mapped methods on this type.</p>}
       <h3>Dependencies</h3>@for(n of unit.dependencies;track n){<button (click)="openUnit(n)">{{n}} ↗</button>}@empty{<p>No unique local references.</p>}
       <h3>Change impact · {{affected.length}} dependent types</h3>
       @for(a of affected;track $index){<article><button class="link" (click)="inspect(a)">{{a.name}} ↗</button>@for(r of a.routes;track $index){<p>{{r.mapping}}</p>}</article>}@empty{<p>No callers found in the type graph.</p>}

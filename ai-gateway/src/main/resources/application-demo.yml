@@ -4,3 +4,4 @@ spring.ai.mcp.client.enabled: false
 spring.ai.model.chat: none
 management.health.redis.enabled: false
 management.tracing.enabled: false
+spring.ai.model.embedding: none

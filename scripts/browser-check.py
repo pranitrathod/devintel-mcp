@@ -7,6 +7,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1440, 'height': 990})
     page.set_default_timeout(30000)
     failures = []
+    # Collect runtime errors as well as checking visible state.
     page.on('pageerror', lambda error: failures.append(str(error)))
     page.goto(os.getenv('DEVINTEL_URL', 'http://127.0.0.1:8080/'), timeout=120000)
     page.get_by_role('button', name='orders', exact=True).click()
@@ -31,5 +32,23 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width': 390, 'height': 844})
     page.locator('nav button').first.click()
     assert page.evaluate('document.documentElement.scrollWidth') <= 390
+    page.set_viewport_size({"width":1440,"height":990})
+    page.get_by_role('button',name='Ask DevIntel',exact=True).click()
+    assert 'ingestion_outbox' in page.locator('.reply').inner_text()
+    assert 'KnowledgeService.submit' in page.locator('.reply').inner_text()
+    page.get_by_label('Ask about code').fill('Which table does GET /api/knowledge/documents use?')
+    page.get_by_label('Ask about code').press('Enter')
+    assert 'ingestion_outbox' not in page.locator('.reply').inner_text()
+    assert 'SELECT' in page.locator('.dbrow').first.inner_text()
+    page.get_by_text('Trace POST /api/knowledge/search',exact=True).click()
+    assert page.locator('.dbrow').count()==2
+    page.get_by_role('button',name='Service health',exact=True).click()
+    assert page.locator('.healthCards .Failing').count()==1
+    page.get_by_text('10 PM · Baseline').click()
+    assert page.locator('.healthCards .Healthy').count()==4
+    page.get_by_text('9:09 AM · Peak').click()
+    assert '12×' in page.locator('health-replay').inner_text()
+    page.get_by_text('Investigate INC-1042').click()
+    assert 'Database connection pool' in page.locator('h1').inner_text()
     assert not failures, failures
     print("Dashboard interactions passed")

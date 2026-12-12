@@ -13,16 +13,18 @@ class CodeGraph {
     record Source(String path,String text) {}
     record Route(String mapping,String method,int line,List<String> calls) {}
     record Unit(String name,String path,List<String> dependencies,List<Route> routes,List<String> methods) {}
-    record Graph(String repository,List<Unit> units,List<String> skipped) {}
+    record Graph(String repository,List<Unit> units,List<String> skipped,List<JavaEvidence.Method> evidence) {}
 
     Graph analyze(String repository,List<Source> files) {
         var parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21));
+        var index = new JavaEvidence();
         var raw = new ArrayList<Unit>();
         var skipped = new ArrayList<String>();
         for (Source source : files) {
             var parsed = parser.parse(source.text());
             if (!parsed.isSuccessful()) { skipped.add(source.path()); continue; }
             for (var type : parsed.getResult().orElseThrow().getTypes()) {
+                index.index(type,source.path());
                 var name = type.getNameAsString();
                 var refs = type.findAll(ClassOrInterfaceType.class).stream().map(ClassOrInterfaceType::getNameAsString)
                     .filter(n -> !name.equals(n)).distinct().sorted().toList();
@@ -45,7 +47,7 @@ class CodeGraph {
         }
         var counts = raw.stream().collect(Collectors.groupingBy(Unit::name,Collectors.counting()));
         return new Graph(repository,raw.stream().map(u -> new Unit(u.name(),u.path(),
-            u.dependencies().stream().filter(n -> counts.getOrDefault(n,0L)==1).toList(),u.routes(),u.methods())).toList(),skipped);
+            u.dependencies().stream().filter(n -> counts.getOrDefault(n,0L)==1).toList(),u.routes(),u.methods())).toList(),skipped,index.resolve());
     }
 
     private String path(AnnotationExpr annotation) {

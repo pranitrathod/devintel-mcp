@@ -11,3 +11,20 @@ test('topology preserves disconnected observations and only highlights exposed p
  assert.deepEqual(result.edges.map(e=>e.hot),[true,false]);
  assert.ok(result.nodes.every(n=>Number.isFinite(n.x+n.y)));
 });
+
+import {searchCode,condition,services} from './src/models.ts';
+const graph={units:[{name:'Api',path:'Api.java',routes:[{mapping:'GET /a',method:'read'},{mapping:'POST /a',method:'save'}]}],
+evidence:[{owner:'Api',method:'read',path:'Api.java',invokes:['Db.query'],calls:[],data:[]},
+{owner:'Api',method:'save',path:'Api.java',invokes:[],calls:[],data:[{target:'outbox'}]},
+{owner:'Db',method:'query',path:'Db.java',invokes:['Api.read'],calls:[],data:[{target:'orders'}]}]};
+test('question search keeps reads separate from writes and terminates cycles',()=>{
+ assert.deepEqual(searchCode(graph,'Which table does GET /a use?').map(x=>x.fact.method),['read','query']);
+ assert.deepEqual(searchCode(graph,'Trace POST /a').map(x=>x.fact.method),['save']);
+ assert.deepEqual(searchCode(graph,'GET /missing'),[]);
+ assert.equal(searchCode(graph,'Explain Api.java').length,3);
+});
+test('replay distinguishes healthy, degraded, failing and recovery',()=>{
+ assert.deepEqual(services.map(s=>condition(s.series[12])),['Failing','Degraded','Degraded','Healthy']);
+ assert.ok(services.every(s=>condition(s.series[0])==='Healthy'&&condition(s.series[13])==='Healthy'));
+ assert.equal(services[0].series[12].rps/services[0].series[0].rps,12);
+});

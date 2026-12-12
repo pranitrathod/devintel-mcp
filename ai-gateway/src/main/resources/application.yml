@@ -1,10 +1,13 @@
 server.port: 8083
 spring:
   ai:
-    model.embedding: none
+    model.embedding: ollama
     ollama:
       base-url: ${OLLAMA_URL:http://localhost:11434}
       chat.options.model: ${CHAT_MODEL:qwen2.5:3b}
+      chat.options.num-predict: 460
+      chat.options.temperature: 0.1
+      embedding.options.model: nomic-embed-text
     mcp:
       client:
         name: devintel-gateway

@@ -1,5 +1,7 @@
+import {AskCode} from './ask';
+import {HealthReplay} from './health';
 import {Case,View,Graph,Unit,layout,impact} from './models';
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -7,18 +9,29 @@ import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { IncidentWorkspace } from './incident';
 interface Doc {id:string;title:string;status:string;created_at:string;}
 interface Answer {citationReview:string;answer:string;evidence:string;tool:string;}
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace],templateUrl:'./app.html'})
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace,AskCode,HealthReplay],templateUrl:'./app.html'})
 class App implements OnInit,OnDestroy {
   docs:Doc[]=[]; title=''; body=''; question='Why does HikariCP report connection timeouts?'; answer:Answer|null=null;
   busy=false; uploading=false; error=''; timer?:ReturnType<typeof setInterval>;
   constructor(private http:HttpClient){}
   Math=Math;
+  seed="";codeRef="feature/incident-intelligence";
+  askAbout(q:string){this.seed=q;this.go("Ask DevIntel");}
   page='Incidents'; light=false; demo=true; loading=true; loadError=''; views:View[]=[]; current!:Case;
   related:string[]=[]; map!:ReturnType<typeof layout>; selected=''; focus:number[]=[]; showMetrics=false;
   token=''; repo=''; graph?:Graph; unit?:Unit; filter=''; affected:Unit[]=[]; report=false; generated?:Answer;
   omitted=""; sensitivity:View["sensitivity"]=[];
   point=-1; peak=0; line=''; ceiling=0;
-  ngOnInit(){this.reload();this.loadCode();}
+  routes:Record<string,string>={'#health':'Service health','#ask':'Ask DevIntel','#code':'Code explorer','#incidents':'Incidents'};
+  go(page:string){
+    this.page=page;
+    const hash=Object.keys(this.routes).find(k=>this.routes[k]===page);
+    if(hash&&location.hash!==hash)history.pushState(null,'',hash);
+    window.scrollTo(0,0);
+  }
+  @HostListener('window:hashchange')
+  readPage(){this.page=this.routes[location.hash]||'Incidents';}
+  ngOnInit(){this.readPage();this.reload();this.loadCode();}
   reload(id?:string){
     this.loadError='';
     this.http.get<{demo:boolean,cases:View[]}>('/api/ai/cases').subscribe({next:data=>{
@@ -43,7 +56,7 @@ class App implements OnInit,OnDestroy {
     this.busy=true;this.error='';
     const path='/api/ai/code';
     (importing?this.http.post<Graph>(path,null,{params:{repo:this.repo},headers:this.headers}):this.http.get<Graph>(path))
-      .subscribe({next:g=>{this.busy=false;this.graph=g;this.filter='';this.unit=undefined;
+      .subscribe({next:g=>{this.busy=false;this.codeRef=importing?"HEAD":"feature/incident-intelligence";this.graph=g;this.filter='';this.unit=undefined;
         const start=g.units.find(x=>x.name==='CaseController')||g.units.find(x=>x.routes.length)||g.units[0];if(start)this.inspect(start);
       },error:()=>{this.busy=false;this.error='Cannot index repository. Check analyst access, GitHub availability and archive size.';}});
   }

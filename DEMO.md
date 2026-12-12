@@ -25,3 +25,9 @@ Open **Code explorer**, find **CaseController**, and inspect the API mapping and
 “In the full stack, simultaneous retries use a single Redis operation. Kafka delivery can repeat, so the worker checks document state under a row lock. Spring AI retrieves runbook evidence through MCP before drafting an RCA. I review the draft against its sources before making any change.”
 
 For a live model demonstration start the local stack first. Upload the synthetic HikariCP runbook, wait for READY and generate a draft from INC-1042. Expand the retrieved evidence. Compare one recommendation with the original text. If the model is unavailable, show the evidence export and explain the dependency failure. The public replay has model access disabled.
+
+### Additional walkthrough — overnight traffic and code tracing
+
+1. Open [Service health](https://devintel-ops-pranit.onrender.com/#health). Select the 10 PM baseline and then the 9:09 AM peak. Orders moves from 80 to 960 requests per second. Its pool is full, but catalog stays healthy. Select checkout to compare downstream symptoms.
+2. Open INC-1042. Compare the 03:32:30 UTC deployment with the 03:36:10 UTC connection pool signal. The service health view uses IST, so these are 9:02:30 and 9:06:10 AM. Both traffic and the release deserve investigation. Check recovery at 9:14 AM.
+3. Open [Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask). Compare GET and POST on /api/knowledge/documents. Follow the INSERT links back to KnowledgeService.java. Explain why an asynchronous worker's later writes do not appear on the upload request path.
