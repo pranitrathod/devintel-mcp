@@ -45,6 +45,7 @@ class IncidentAnalyzer {
         }
         hypotheses.sort(Comparator.comparingInt(Hypothesis::signalTypes).reversed()
             .thenComparing(Comparator.comparingInt((Hypothesis h) -> h.evidenceIds().size()).reversed())
+            .thenComparing(h -> timeline.stream().filter(e -> h.evidenceIds().contains(e.id())).findFirst().orElseThrow().time())
             .thenComparing(Hypothesis::cause));
         return new Investigation(List.copyOf(timeline), List.copyOf(hypotheses),
             timeline.stream().map(Evidence::service).distinct().sorted().toList(),
