@@ -1,51 +1,89 @@
-# DevIntel 2.0
+# DevIntel
 
-**Understand Java applications. Investigate incidents. Find evidence with AI.**
+Explore a Java codebase and query a PostgreSQL database from one local Spring Boot application. Find the method behind a REST endpoint, check its SQL, then look up real records using a restricted database role.
 
-DevIntel is an engineering assistant for Java developers. It traces REST APIs to Java methods and database tables, analyzes incident evidence and retrieves troubleshooting runbooks for AI-assisted root cause analysis.
+**Stack** · Java 21 JDK, Maven, Spring Boot, Spring AI, Ollama, PostgreSQL, Spring Data JPA and JDBC. Spring Boot serves plain HTML, CSS and JavaScript.
 
-[Live demo](https://devintel-ops-pranit.onrender.com) · [Local setup](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/docs/LOCAL-SETUP.md) · [Engineering guide](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/docs/ENGINEERING-GUIDE.md)
+## Run on Windows
 
-## Features
+Install a full JDK 21, Maven 3.9+, PostgreSQL 16 with psql, Git and Ollama. Put their commands on PATH and start PostgreSQL. Use a fresh local cluster or check that the database and role names in [setup.sql](db/setup.sql) are free.
 
-- **Code intelligence:** Java source analysis, API flows, SQL tables and dependencies.
-- **Incident intelligence:** logs, metrics, service impact and possible root causes.
-- **Knowledge assistant:** Kafka-based runbook indexing and MCP-backed retrieval for AI answers.
+In PowerShell, start `ollama serve` in a separate terminal if the desktop app is not already running. Then run the following.
 
-## Architecture
-
-```mermaid
-flowchart LR
-    UI[Angular] --> G[Spring Boot gateway]
-    G --> J[JavaParser / incident rules]
-    G --> R[(Redis)]
-    G --> M[MCP server]
-    UI --> K[Knowledge service]
-    M --> K
-    K --> P[(PostgreSQL / pgvector)]
-    K --> Q[Kafka]
-    Q --> K
-    K --> O[Ollama embeddings]
-    G --> C[Ollama chat]
+```powershell
+git clone --single-branch -b feature/devintel-code-sql-intelligence https://github.com/pranitrathod/devintel-mcp.git DevIntel
+cd DevIntel
+ollama pull qwen2.5-coder:3b
+ollama pull all-minilm
+psql -h 127.0.0.1 -U postgres -d postgres -f db/setup.sql
 ```
 
-Java 21 · Spring Boot · Spring Data JPA · Hibernate · Angular · Spring AI · Kafka · Redis · PostgreSQL · pgvector · MCP · Docker.
+The one-time script prompts for the administrator password and two new passwords. Remember the separate passwords for devintel_app and asset_reader. On subsequent runs start here in the repository root.
 
-## Explore the code
-
-The latest refactoring is on [feature/incident-intelligence](https://github.com/pranitrathod/devintel-mcp/tree/feature/incident-intelligence). The knowledge service now separates controllers, DTOs, service interfaces, service implementations, DAOs, JPA entities, Spring Data repositories, exceptions and Kafka components.
-
-Start with the [REST controller](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/java/io/devintel/knowledgeservice/controller/KnowledgeController.java), [JPA repositories](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/java/io/devintel/knowledgeservice/repository/DocumentRepository.java) and [database schema](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/resources/schema.sql).
-
-## Run locally
-
-```bash
-git clone -b feature/incident-intelligence https://github.com/pranitrathod/devintel-mcp.git
-cd devintel-mcp
+```powershell
+$env:DEVINTEL_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host 'devintel_app password' -AsSecureString)).Password
+$env:TARGET_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host 'asset_reader password' -AsSecureString)).Password
+$env:EMBEDDINGS = 'true'
+mvn clean package -Dlive=true
+java -Xmx1536m -jar target/devintel-1.0.0.jar
 ```
 
-Follow the [local setup guide](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/docs/LOCAL-SETUP.md) for Docker, models and the analyst token. Open http://localhost:4200.
+Open [127.0.0.1:8080](http://127.0.0.1:8080). The live tests require the supplied databases and Ollama and replace the current source index. Run `mvn test` for isolated tests or `mvn spring-boot:run` to start directly. Set EMBEDDINGS to false for faster keyword and graph retrieval. Start with the 3B model on a 16 GB laptop. GPU use depends on Ollama and the driver. Check `ollama ps`.
 
-The public demo uses synthetic external incident replay and real gateway metrics. Kafka, Redis, vector indexing and AI generation require the local stack. Continuous monitoring of external services is not implemented.
+## Five-minute demo
 
-**Developed by Pranit Rathod**
+1. In **Source Code Explorer**, import `src/test/java/devintel/example`. Search for `rm_asset_master`. Expand OrderDao.lookup to inspect the query. The fixture is source for analysis only.
+2. In **Ask DevIntel**, ask “Trace getOrder to SQL”. Compare the interface and implementation against the numbered snippets. Import `src/main/java` to inspect DevIntel itself, then find `source_unit`.
+3. In **Database Explorer**, connect and inspect inventory, columns, indexes and foreign keys.
+4. In **SQL Workspace**, run the asset lookup, three-table join and group examples. Expect node-245, order 123, then 225 active and 75 retired assets. Try the duplicate, CTE and subquery buttons. Try “drop table rm_asset_master” to check rejection.
+
+## Design
+
+| Path under src/main/java/devintel | Responsibility |
+| --- | --- |
+| controller, dto | REST input validation, requests and responses |
+| service/impl, util | Parse Java syntax trees, rank evidence, follow candidate calls and coordinate queries |
+| entity, repository | JPA stores declarations, snippets, citations and optional vectors in devintel.source_unit |
+| ai | Spring AI calls local Ollama for explanations, query plans and optional all-minilm embeddings |
+| config, dao/impl, validation | Discover the target catalog over JDBC, compile allowed plans and execute bounded reads |
+| exception | Return sanitized HTTP problem details |
+
+The [engineering walkthrough](docs/ENGINEERING.md) covers both request paths, the failure cases and the demo schema. [assets.sql](db/assets.sql) defines all columns, keys and fictional records.
+
+## API examples
+
+From a second PowerShell window, with the app running, use these requests.
+
+```powershell
+$api = 'http://127.0.0.1:8080/api'
+Invoke-RestMethod "$api/source/import" -Method Post -ContentType application/json -Body '{"path":"src/test/java/devintel/example"}'
+Invoke-RestMethod "$api/source/ask" -Method Post -ContentType application/json -Body '{"question":"Trace getOrder to SQL"}'
+Invoke-RestMethod "$api/schema"
+Invoke-RestMethod "$api/query" -Method Post -ContentType application/json -Body '{"question":"Get me all the details from RM_ASSET_MASTER where asset ID is 100245."}' | ConvertTo-Json -Depth 6
+```
+
+Example query response with variable database timing
+
+```json
+{
+  "sql": "SELECT *\nFROM \"inventory\".\"rm_asset_master\"\nWHERE \"rm_asset_master\".\"asset_id\" = :p0\nLIMIT 100 OFFSET 0",
+  "parameters": {"p0":100245},
+  "explanation": "Read rows from rm_asset_master. 1 bound filters. Up to 100 rows.",
+  "preview": false,
+  "rows": [{"asset_id":100245,"detail_id":245,"asset_name":"node-245","status":"ACTIVE","created_on":"2026-05-05"}],
+  "count": 1,
+  "elapsedMs": 1
+}
+```
+
+## Use your own authorized data
+
+- Configure SOURCE_ROOT before startup to allow a different local project. Import a path under it or a GitHub repository URL. Archive access uses the default branch. For private repositories prefer a local checkout or set GITHUB_READ_TOKEN with read-only access.
+- Set TARGET_HOST, TARGET_PORT, TARGET_DB, TARGET_SCHEMA, TARGET_TABLES (comma-separated), TARGET_USER and TARGET_PASSWORD before startup. Use one trusted schema and a dedicated reader with only USAGE and SELECT. Remote connections require verified TLS. Keep the internal JPA database separate. Skip live fixture tests against custom data.
+- Keep this single-user app on loopback. Import only approved, secret-free sources. Source text persists locally. Use local models only. No database rows or credentials are sent to the model.
+
+## Boundaries
+
+One active index, up to 500 Java files, 250 KB each, 5 MB total and 6,000 declarations. Parsing does not resolve the entire classpath. Overloads, duplicate simple names, reflection, dynamic SQL and Spring dispatch can be ambiguous. Citations identify evidence. Verify model interpretations against the snippets.
+
+Queries can be misunderstood. Inspect SQL and bindings. Execution supports one grouping key, one aggregate, AND filters, one sort, one join style and uniquely linked single-column foreign keys. Some explicit analytic requests use fixed Java templates. Other complex requests may be rejected or shown as unverified previews. A preview never reaches JDBC. A returned count covers this page only.

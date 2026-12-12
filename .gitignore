@@ -1,8 +1,5 @@
 target/
-node_modules/
-dist/
-.angular/
-.env
 .idea/
+.env
+*.log
 *.iml
-.attach_pid*

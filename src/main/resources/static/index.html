@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevIntel · Local workspace</title>
+<link rel="stylesheet" href="style.css"><script defer src="app.js"></script>
+</head>
+<body>
+<header><strong><i>di</i> DevIntel</strong><span>Local workspace</span></header>
+<nav aria-label="Tools"></nav>
+<main>
+<section id="source">
+<small>01 &nbsp; / &nbsp; JAVA INDEX</small><h1>Source Code Explorer</h1>
+<p>Index a folder under SOURCE_ROOT or a GitHub URL. Each successful import replaces the current index.</p>
+<form id="import"><input aria-label="Project location" name="path" value="src/test/java/devintel/example" required><button>Import project</button></form>
+<div role="status" id="importStatus"></div>
+<form id="search"><input name="question" aria-label="Search source" placeholder="Class, endpoint, table or method" required><button>Find evidence</button></form>
+<article></article>
+</section>
+<section id="database" hidden>
+<small>02 &nbsp; / &nbsp; POSTGRESQL</small><h1>Database Explorer</h1>
+<p>Inspect the allowed tables, views and foreign keys for the configured reader.</p>
+<form id="schema"><button>Connect &amp; refresh</button></form><article></article>
+</section>
+<section id="ask" hidden>
+<small>03 &nbsp; / &nbsp; LOCAL MODEL</small><h1>Ask DevIntel</h1>
+<p>Ask about the indexed Java project. Expand a citation to check the original lines.</p>
+<form id="explain"><textarea aria-label="Code question" name="question" required>Trace getOrder to SQL</textarea><button>Ask about code</button></form><article></article>
+</section>
+<section id="sql" hidden>
+<small>04 &nbsp; / &nbsp; READ ONLY</small><h1>SQL Workspace</h1>
+<p>Describe the data you need. Validated plans run with a 100-row cap. Drafts never run.</p>
+<form id="query"><textarea name="question" aria-label="Data question" required>Get me all the details from RM_ASSET_MASTER where asset ID is 100245.</textarea><button>Generate &amp; run</button></form>
+<div id="examples"></div><article></article>
+</section>
+</main>
+</body></html>
