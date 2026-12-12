@@ -4,16 +4,25 @@
 
 DevIntel investigates an incident from two angles. The incident workspace connects time-ordered observations to candidate causes and potential callers. The Java explorer traces a controller to the types it depends on, then walks the same graph backwards to estimate which APIs a code change could affect.
 
-| Capability | Public Render replay | Local Docker stack |
+| Capability | Public Render deployment | Local Docker stack |
 |---|---|---|
 | Incident timeline, topology and latency | Three labeled synthetic windows | Replay plus submitted telemetry |
 | Missing-service experiment | Recomputed for each replay | Same replays |
 | Java explorer | Build-time DevIntel source | Snapshot plus on-demand public GitHub imports |
 | Report | Deterministic evidence export | Evidence export plus optional model draft |
 | Redis history, Kafka indexing, PGVector, MCP and Ollama | Disabled | Separate processes |
-| Access | Read-only, no password | Trusted localhost viewer plus bearer-authorized analyst operations |
+| Access | Public aggregates and stateless log analysis | Trusted localhost viewer plus bearer-authorized analyst operations |
 
-Free hosting can sleep. The public service runs one unprivileged container. Only the SPA, health endpoint, snapshot and synthetic feed are allowed. No visitor can submit source, logs or inference requests there. The older MCP service is independent of this deployment.
+Free hosting can sleep. The public service runs one unprivileged container. The dashboard shows actual gateway measurements and a separate synthetic replay. Visitors can analyze sanitized events. Public repository imports, persistent incident submissions and model requests are disabled. The older MCP service is independent of this deployment.
+
+## Live request path
+
+[Live traffic](https://devintel-ops-pranit.onrender.com/#live) is the default screen. [Analyze logs](https://devintel-ops-pranit.onrender.com/#investigate) accepts up to 100 sanitized events in a JSON body of at most 32 KiB on the public service. Never submit confidential data. The application processes the message in memory and does not store it in the telemetry database.
+
+1. RequestMetricsFilter times completed requests to a fixed list of gateway routes. It saves only a route label, timestamp, HTTP status and duration. Health polling and static files are excluded. A failed telemetry insert increments a dropped-samples counter.
+2. TelemetryController accepts GET /api/ai/telemetry/live?minutes=15. TelemetryServiceImpl validates the time window, groups calls by operation and derives nearest-rank p95, HTTP 4xx and 5xx counts and twelve time buckets. HealthWindowDto defines the response. ApiExceptionHandler produces structured errors.
+3. JdbcTelemetryDao uses a bounded 5,000-slot H2 table per process. This free-tier choice loses data on restart. High traffic can truncate the requested window. Database writes add request overhead. The dashboard includes its own code and case fetches. These figures describe this instance only. A successful HTTP response does not prove all downstream dependencies are healthy.
+4. CaseController delegates to CaseServiceImpl. Report generation and chat share RunbookService. KnowledgeServiceImpl owns PostgreSQL transaction boundaries and depends on KnowledgeDao. JdbcKnowledgeDao holds the SQL. Typed request, receipt, document and hit records are in KnowledgeDto. PostgreSQL indexing is independent of the H2 request monitor.
 
 ## Architecture
 
@@ -82,11 +91,11 @@ Reload the dashboard to see submitted cases. The sample file uses fabricated inp
 - Java 21 and Maven 3.9 — run `mvn verify`. Set TEST_REDIS_PORT to a disposable local Redis port to include the concurrent retry integration test.
 - Node 22 — run `cd dashboard && npm ci && npm test && npm run build`.
 - Full integration — run `bash scripts/stack-check.sh` in a fresh Compose project. It pulls real Ollama models, defaults to a smaller Qwen model for CI, ingests a runbook, polls indexing, checks vector retrieval, exercises MCP chat and requests an RCA. Model output varies. Run `docker compose -f compose.yaml -f compose.models.yaml down` when finished.
-- Read-only profile — run `docker build -f Dockerfile.demo -t devintel-demo .` then `docker run --rm -p 127.0.0.1:8080:8080 devintel-demo`. Install Python Playwright and Chromium and run `python scripts/browser-check.py`. Set DEVINTEL_URL for a remote deployment.
+- Public profile — run `docker build -f Dockerfile.demo -t devintel-demo .` then `docker run --rm -p 127.0.0.1:8080:8080 devintel-demo`. Install Python Playwright and Chromium and run `python scripts/browser-check.py`. Set DEVINTEL_URL for a remote deployment.
 
 ## Ask DevIntel and service health
 
-[Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask) accepts a class, method or HTTP verb and path. Try “Which tables does POST /api/knowledge/documents write to?” and compare it with GET on the same path. The POST handler calls KnowledgeService.submit. It inserts into documents and ingestion_outbox. The Kafka worker indexes chunks later, outside that synchronous path.
+[Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask) accepts a class, method or HTTP verb and path. Try “Which tables does POST /api/knowledge/documents write to?” and compare it with GET on the same path. KnowledgeController calls KnowledgeServiceImpl.submit through KnowledgeService. The transaction invokes JdbcKnowledgeDao.insertDocument and enqueue to write documents and ingestion_outbox. The Kafka worker indexes chunks later, outside that synchronous path.
 
 - The public client ranks method facts from JavaParser and follows unique local type and method names through injected fields. It shows clickable declarations, a data-access summary and source line references. Raw query strings stay out of the response. Ask about the deployed snapshot, or import a public repository through Code explorer on the analyst stack.
 - The extractor recognizes literal JDBC statements, simple Spring Data queries and explicit entity mappings. It identifies procedure calls, without inspecting database-side procedure bodies. SQL token matching can miss nested or dynamically constructed statements. Inherited repository methods show a JPA candidate. Ambiguous names, overloaded methods and indirect calls require manual verification. Links target the branch or imported HEAD, which may move after indexing.

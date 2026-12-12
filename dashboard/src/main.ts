@@ -1,3 +1,4 @@
+import {LiveTelemetry} from './live';
 import {AskCode} from './ask';
 import {HealthReplay} from './health';
 import {Case,View,Graph,Unit,layout,impact} from './models';
@@ -9,7 +10,7 @@ import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { IncidentWorkspace } from './incident';
 interface Doc {id:string;title:string;status:string;created_at:string;}
 interface Answer {citationReview:string;answer:string;evidence:string;tool:string;}
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace,AskCode,HealthReplay],templateUrl:'./app.html'})
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace,AskCode,HealthReplay,LiveTelemetry],templateUrl:'./app.html'})
 class App implements OnInit,OnDestroy {
   docs:Doc[]=[]; title=''; body=''; question='Why does HikariCP report connection timeouts?'; answer:Answer|null=null;
   busy=false; uploading=false; error=''; timer?:ReturnType<typeof setInterval>;
@@ -17,12 +18,12 @@ class App implements OnInit,OnDestroy {
   Math=Math;
   seed="";codeRef="feature/incident-intelligence";
   askAbout(q:string){this.seed=q;this.go("Ask DevIntel");}
-  page='Incidents'; light=false; demo=true; loading=true; loadError=''; views:View[]=[]; current!:Case;
+  page='Live traffic'; light=false; demo=true; loading=true; loadError=''; views:View[]=[]; current!:Case;
   related:string[]=[]; map!:ReturnType<typeof layout>; selected=''; focus:number[]=[]; showMetrics=false;
   token=''; repo=''; graph?:Graph; unit?:Unit; filter=''; affected:Unit[]=[]; report=false; generated?:Answer;
   omitted=""; sensitivity:View["sensitivity"]=[];
   point=-1; peak=0; line=''; ceiling=0;
-  routes:Record<string,string>={'#health':'Service health','#ask':'Ask DevIntel','#code':'Code explorer','#incidents':'Incidents'};
+  routes:Record<string,string>={'#live':'Live traffic','#investigate':'Investigate','#health':'Service health','#ask':'Ask DevIntel','#code':'Code explorer','#incidents':'Incidents'};
   go(page:string){
     this.page=page;
     const hash=Object.keys(this.routes).find(k=>this.routes[k]===page);
@@ -30,7 +31,7 @@ class App implements OnInit,OnDestroy {
     window.scrollTo(0,0);
   }
   @HostListener('window:hashchange')
-  readPage(){this.page=this.routes[location.hash]||'Incidents';}
+  readPage(){this.page=this.routes[location.hash]||'Live traffic';}
   ngOnInit(){this.readPage();this.reload();this.loadCode();}
   reload(id?:string){
     this.loadError='';

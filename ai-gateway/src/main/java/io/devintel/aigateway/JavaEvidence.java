@@ -10,9 +10,10 @@ import java.util.regex.Pattern;
 final class JavaEvidence {
     record Access(String operation,String target,int line) {}
     record Method(String owner,String method,String path,int line,List<String> calls,List<String> invokes,List<Access> data) {}
-    private static final Pattern SQL=Pattern.compile("(?i)\\b(delete\\s+from|insert\\s+into|update|from|join|call|exec)\\s+([a-z_][a-z0-9_.$]*)");
+    private static final Pattern SQL=Pattern.compile("(?i)\\b(delete\\s+from|insert\\s+into|merge\\s+into|update|from|join|call|exec)\\s+([a-z_][a-z0-9_.$]*)");
     private static final Set<String> JDBC=Set.of("query","update","queryForList","queryForMap","queryForObject","execute","batchUpdate","prepareStatement","prepareCall","createNativeQuery","createQuery");
 
+    private final Map<String,Set<String>> implementations=new HashMap<>();
     private final Map<String,String> tables=new HashMap<>();
     private final Map<String,String> repositories=new HashMap<>();
     private final Set<String> duplicates=new HashSet<>();
@@ -44,6 +45,8 @@ final class JavaEvidence {
                 List.of(new Access("ENTITY",tables.get(owner),line(a)))));
         });
         if(type instanceof ClassOrInterfaceDeclaration cls) {
+            for(var contract:cls.getImplementedTypes())
+                implementations.computeIfAbsent(contract.getNameAsString(),ignored->new HashSet<>()).add(owner);
             for(var base:cls.getExtendedTypes()) if(base.getNameAsString().endsWith("Repository"))
                 base.getTypeArguments().filter(args->!args.isEmpty()).ifPresent(args->repositories.put(owner,args.get(0).asString()));
         }
@@ -91,6 +94,14 @@ final class JavaEvidence {
         }
     }
 
+    private String dispatch(String call) {
+        int dot=call.lastIndexOf('.');
+        String type=call.substring(0,dot);
+        Set<String> candidates=implementations.getOrDefault(type, Set.of());
+        if(duplicates.contains(type)||candidates.size()>1)return "";
+        return candidates.isEmpty()?call:candidates.iterator().next()+call.substring(dot);
+    }
+
     List<Method> resolve(){
         var keys=new HashSet<String>();
         for(var fact:facts)if(!duplicates.contains(fact.owner())) keys.add(fact.owner()+"."+fact.method());
@@ -108,7 +119,7 @@ final class JavaEvidence {
                     data.add(new Access("JPA candidate",tables.get(entity),f.line()));
             }
             return new Method(f.owner(),f.method(),f.path(),f.line(),f.calls(),
-                f.invokes().stream().filter(keys::contains).toList(),List.copyOf(data));
+                f.invokes().stream().map(this::dispatch).filter(keys::contains).toList(),List.copyOf(data));
         }).toList();
     }
 }

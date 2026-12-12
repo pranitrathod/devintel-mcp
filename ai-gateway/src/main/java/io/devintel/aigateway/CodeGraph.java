@@ -46,8 +46,23 @@ class CodeGraph {
             }
         }
         var counts = raw.stream().collect(Collectors.groupingBy(Unit::name,Collectors.counting()));
-        return new Graph(repository,raw.stream().map(u -> new Unit(u.name(),u.path(),
-            u.dependencies().stream().filter(n -> counts.getOrDefault(n,0L)==1).toList(),u.routes(),u.methods())).toList(),skipped,index.resolve());
+        var evidence = index.resolve();
+        // A controller injected through an interface also depends on its sole local implementation.
+        Map<String, Set<String>> dispatched = new HashMap<>();
+        for (var method : evidence) {
+            for (String call : method.invokes()) {
+                String target = call.substring(0, call.lastIndexOf('.'));
+                if (!target.equals(method.owner()))
+                    dispatched.computeIfAbsent(method.owner(), ignored -> new TreeSet<>()).add(target);
+            }
+        }
+        var units = raw.stream().map(u -> {
+            var dependencies = new TreeSet<>(u.dependencies());
+            dependencies.addAll(dispatched.getOrDefault(u.name(), Set.of()));
+            dependencies.removeIf(name -> counts.getOrDefault(name, 0L) != 1);
+            return new Unit(u.name(), u.path(), List.copyOf(dependencies), u.routes(), u.methods());
+        }).toList();
+        return new Graph(repository, units, skipped, evidence);
     }
 
     private String path(AnnotationExpr annotation) {

@@ -1,4 +1,4 @@
-"""Run against a DevIntel demo with Playwright and Chromium installed."""
+"""Run against the public DevIntel profile with Playwright and Chromium installed."""
 import os
 from playwright.sync_api import sync_playwright
 
@@ -10,6 +10,14 @@ with sync_playwright() as pw:
     # Collect runtime errors as well as checking visible state.
     page.on('pageerror', lambda error: failures.append(str(error)))
     page.goto(os.getenv('DEVINTEL_URL', 'http://127.0.0.1:8080/'), timeout=120000)
+    page.locator('live-telemetry .measurements').wait_for()
+    page.get_by_role('button',name='Analyze logs',exact=True).click()
+    page.locator('#events').fill('2026-12-12T03:17:12Z | LOG | ledger | deadlock detected')
+    page.get_by_text('Investigate evidence →').click()
+    page.get_by_text('Database lock contention',exact=True).wait_for()
+    page.get_by_role('button',name='Live traffic',exact=True).click()
+    page.get_by_text('Log analysis',exact=True).wait_for()
+    page.get_by_role('button',name='Incidents',exact=True).click()
     page.get_by_role('button', name='orders', exact=True).click()
     assert page.locator('.event').count() == 3
     page.get_by_text('Clear filter').click()
@@ -24,25 +32,26 @@ with sync_playwright() as pw:
     page.get_by_text('Close ×').click()
     page.locator('select').select_option('INC-1038')
     assert 'Kafka' in page.locator('h1').inner_text()
-    page.locator('nav button').nth(1).click()
+    page.get_by_role('button',name='Code explorer',exact=True).click()
     page.get_by_placeholder('Find class, method or API').fill('Correlation')
     page.locator('.types button').first.click()
     assert 'CaseController' in page.locator('.explorer section').last.inner_text()
     page.get_by_label('Toggle theme').click()
     page.set_viewport_size({'width': 390, 'height': 844})
     page.locator('nav button').first.click()
+    page.locator('live-telemetry .measurements').wait_for()
     assert page.evaluate('document.documentElement.scrollWidth') <= 390
     page.set_viewport_size({"width":1440,"height":990})
     page.get_by_role('button',name='Ask DevIntel',exact=True).click()
     assert 'ingestion_outbox' in page.locator('.reply').inner_text()
-    assert 'KnowledgeService.submit' in page.locator('.reply').inner_text()
+    assert 'KnowledgeServiceImpl.submit' in page.locator('.reply').inner_text()
     page.get_by_label('Ask about code').fill('Which table does GET /api/knowledge/documents use?')
     page.get_by_label('Ask about code').press('Enter')
     assert 'ingestion_outbox' not in page.locator('.reply').inner_text()
     assert 'SELECT' in page.locator('.dbrow').first.inner_text()
     page.get_by_text('Trace POST /api/knowledge/search',exact=True).click()
     assert page.locator('.dbrow').count()==2
-    page.get_by_role('button',name='Service health',exact=True).click()
+    page.get_by_role('button',name='Health replay',exact=True).click()
     assert page.locator('.healthCards .Failing').count()==1
     page.get_by_text('10 PM · Baseline').click()
     assert page.locator('.healthCards .Healthy').count()==4

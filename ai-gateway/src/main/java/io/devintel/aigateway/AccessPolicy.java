@@ -24,7 +24,15 @@ class AccessPolicy extends OncePerRequestFilter {
         res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'");
         String path=req.getRequestURI();
         boolean read=req.getMethod().equals("GET") || req.getMethod().equals("HEAD");
-        if(demo && (!read || !(path.matches("/(|index.html|[a-zA-Z0-9.-]+\\.(js|css)|actuator/health|api/ai/(code|cases))")))){
+        boolean analysis = path.equals("/api/ai/incidents/investigate") && requestIsJsonPost(req);
+        if (demo && analysis) {
+            if (req.getContentLengthLong() < 0 || req.getContentLengthLong() > 32768) {
+                res.sendError(413);
+                return;
+            }
+            res.setHeader("Cache-Control","no-store");
+        }
+        if(demo && !analysis && (!read || !(path.matches("/(|index.html|[a-zA-Z0-9.-]+\\.(js|css)|actuator/health|api/ai/(code|cases|telemetry/live))")))){
             res.sendError(403);return;
         }
         if(!read && !path.equals("/api/ai/incidents/investigate") && !path.equals("/api/ai/chat")){
@@ -34,5 +42,11 @@ class AccessPolicy extends OncePerRequestFilter {
             }
         }
         chain.doFilter(req,res);
+    }
+
+    private boolean requestIsJsonPost(HttpServletRequest request) {
+        return "POST".equals(request.getMethod()) && request.getContentType() != null &&
+            "application/json".equalsIgnoreCase(request.getContentType().split(";")[0].trim()) &&
+            !"cross-site".equals(request.getHeader("Sec-Fetch-Site"));
     }
 }

@@ -31,4 +31,13 @@ class JavaEvidenceTest {
         assertEquals(List.of("app.orders","app.orders","order_events","refresh_orders","app.orders"),
             graph.evidence().stream().flatMap(f->f.data().stream()).map(JavaEvidence.Access::target).toList());
     }
+    @Test void followsOnlyUniqueImplementations() {
+        var graph = new CodeGraph().analyze("test", List.of(new CodeGraph.Source("Source.java", """
+            interface Service { void execute(); }
+            class ServiceImpl implements Service { public void execute(){} }
+            class Api { Service service; void call(){service.execute();} }
+            """)));
+        assertEquals(List.of("Service", "ServiceImpl"), graph.units().getLast().dependencies());
+        assertEquals(List.of("ServiceImpl.execute"), graph.evidence().getLast().invokes());
+    }
 }

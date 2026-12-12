@@ -84,7 +84,7 @@ export function searchCode(graph:Graph,question:string){
 
 export function describe(f:Fact){
   const operations=f.data.map(d=>({
-    INSERT:'writes to',SELECT:'reads from',UPDATE:'updates',DELETE:'deletes from',CALL:'calls procedure',ENTITY:'maps to'
+    MERGE:'upserts rows in',INSERT:'writes to',SELECT:'reads from',UPDATE:'updates',DELETE:'deletes from',CALL:'calls procedure',ENTITY:'maps to'
   } as Record<string,string>)[d.operation]+' '+d.target);
   const actions=operations.map((v,i)=>v.startsWith('undefined')?f.data[i].operation+' · '+f.data[i].target:v);
   if(f.invokes.length)actions.push('calls '+f.invokes.join(', '));

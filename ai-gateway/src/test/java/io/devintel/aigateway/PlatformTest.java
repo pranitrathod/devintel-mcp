@@ -21,10 +21,10 @@ class PlatformTest {
         assertEquals(List.of("orders.fetch()"),api.routes().getFirst().calls());
     }
     @Test @SuppressWarnings("unchecked") void rcaPassesEventReferencesToRetrieval(){
-        ObjectProvider<ChatController> provider=mock(ObjectProvider.class);
-        var model=mock(ChatController.class);
+        ObjectProvider<RunbookService> provider=mock(ObjectProvider.class);
+        var model=mock(RunbookService.class);
         when(provider.getObject()).thenReturn(model);
-        var controller=new CaseController(new Correlation(new IncidentAnalyzer()),mock(CaseStore.class),
+        var controller=new CaseServiceImpl(new Correlation(new IncidentAnalyzer()),mock(CaseStore.class),
             provider,new AccessPolicy("",false),new SimpleMeterRegistry());
         controller.report("INC-1042");
         verify(model).answer(argThat(q->q.question().contains("HikariPool")&&q.question().contains("#3")&&q.question().contains("INC-1021")));

@@ -2,13 +2,15 @@
 <aside>
   <div class="brand"><svg viewBox="0 0 32 32"><path d="M4 6h12a10 10 0 1 1 0 20H4l6-10z" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="17" cy="16" r="3"/></svg> DevIntel <small>2.0</small></div>
   <nav>
+    <button [class.active]="page==='Live traffic'" (click)="go('Live traffic')"><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM6 15l4-6 4 5 4-6"/></svg>Live traffic</button>
     <button [class.active]="page==='Incidents'" (click)="go('Incidents')"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Incidents</button>
     <button [class.active]="page==='Code explorer'" (click)="go('Code explorer')"><svg viewBox="0 0 24 24"><path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></svg>Code explorer</button>
     <button [class.active]="page==='Ask DevIntel'" (click)="askAbout('')"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h4"/></svg>Ask DevIntel</button>
-    <button [class.active]="page==='Service health'" (click)="go('Service health')"><svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V4M16 18v-6M22 18V7"/></svg>Service health</button>
-    @if(!demo){<button (click)="page='Knowledge'" [class.active]="page==='Knowledge'">Knowledge</button><button (click)="page='Investigate'" [class.active]="page==='Investigate'">Investigate</button>}
+    <button [class.active]="page==='Service health'" (click)="go('Service health')"><svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V4M16 18v-6M22 18V7"/></svg>Health replay</button>
+    <button (click)="go('Investigate')" [class.active]="page==='Investigate'"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7" fill="none"/><path d="M15 15l6 6"/></svg>Analyze logs</button>
+    @if(!demo){<button (click)="page='Knowledge'" [class.active]="page==='Knowledge'">Knowledge</button>}
   </nav>
-  <div class="recent"><small>RECENT INCIDENTS</small>
+  <div class="recent"><small>{{demo?'SYNTHETIC INCIDENTS':'RECENT INCIDENTS'}}</small>
     @for(v of views;track v.incident.id){
       <button (click)="select(v.incident.id);go('Incidents')" [class.chosen]="current.id===v.incident.id">
         <span><i [class.ok]="!v.incident.triggers.length"></i>{{v.incident.id.slice(0,12)}}</span>
@@ -25,6 +27,7 @@
   <button class="theme" (click)="light=!light" aria-label="Toggle theme">{{light?'☾':'☼'}}</button></div>
 </header>
 <main>
+@if(page==='Live traffic'){<live-telemetry (navigate)="go($event)"/>}
 @if(page==='Service health'){<health-replay [demo]="demo" (investigate)="select('INC-1042');go('Incidents')"/>}
 @if(page==='Ask DevIntel'){
   @if(graph){<ask-code [graph]="graph" [refName]="codeRef" [initial]="seed" [demo]="demo" [token]="token"/>}
@@ -140,7 +143,7 @@
     </section>}
   </div>}
 }
-@if(page==='Investigate'){<incident-workspace/>}
+@if(page==='Investigate'){<incident-workspace [demo]="demo"/>}
 @if(page==='Knowledge'){
 <div class="metrics"><article><small>DOCUMENTS</small><b>{{docs.length}}</b></article><article><small>INDEXED & READY</small><b>{{ready}}</b></article><article><small>TRANSPORT</small><b class="transport">MCP / HTTP</b></article></div>
 <div class="columns"><section><div class="eyebrow">01 / AI INVESTIGATION</div><h2>Ask your knowledge base</h2><label for="question">Engineering question</label><textarea id="question" [(ngModel)]="question" rows="3" maxlength="2000"></textarea><button (click)="ask()" [disabled]="busy||!question.trim()">{{busy?'Investigating…':'Investigate with AI →'}}</button><p *ngIf="error" class="error">{{error}}</p><div *ngIf="answer as a" class="result"><div class="eyebrow">MCP TOOL: {{a.tool}}</div><h3>Investigation</h3><p class="warn">{{a.citationReview}}</p><p class="answer">{{a.answer}}</p><details><summary>Retrieved runbook chunks</summary><pre>{{a.evidence}}</pre></details></div></section>

@@ -22,7 +22,7 @@ export class AskCode implements OnChanges {
   }
   get examples(){
     const defaultRepo=this.graph.units.some(u=>u.name==='KnowledgeController');
-    if(defaultRepo)return ['Which tables does POST /api/knowledge/documents write to?','Explain KnowledgeService.java','Trace POST /api/knowledge/search','Where is Kafka used?'];
+    if(defaultRepo)return ['Which tables does POST /api/knowledge/documents write to?','Trace GET /api/ai/telemetry/live','Explain KnowledgeServiceImpl.java','Trace POST /api/knowledge/search','Where is Kafka used?'];
     return [...this.graph.units.flatMap(u=>u.routes.map(r=>'Trace '+r.mapping)).slice(0,3),...this.graph.units.slice(0,2).map(u=>'Explain '+u.name)];
   }
   run(q:string){
@@ -39,7 +39,7 @@ export class AskCode implements OnChanges {
       first.owner+' has '+roots.length+' matching declaration'+(roots.length===1?'':'s')+'.':roots.length+' possible entry points match.';
     const groups=new Map<string,Set<string>>();
     for(const row of this.rows){
-      const verb=({INSERT:'Writes new rows to',SELECT:'Reads from',UPDATE:'Updates',DELETE:'Deletes from',CALL:'Calls',ENTITY:'Maps to'} as Record<string,string>)[row.operation]||row.operation;
+      const verb=({MERGE:'Upserts rows in',INSERT:'Writes new rows to',SELECT:'Reads from',UPDATE:'Updates',DELETE:'Deletes from',CALL:'Calls',ENTITY:'Maps to'} as Record<string,string>)[row.operation]||row.operation;
       if(!groups.has(verb))groups.set(verb,new Set());
       groups.get(verb)!.add(row.target);
     }

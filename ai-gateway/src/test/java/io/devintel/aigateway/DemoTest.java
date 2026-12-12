@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 @AutoConfigureMockMvc
 class DemoTest {
     @Autowired MockMvc mvc;
-    @Test void onlyReadOnlySurfacesArePublic() throws Exception {
+    @Test void publicDataAndPrivilegedRoutesAreSeparated() throws Exception {
         mvc.perform(get("/api/ai/cases")).andExpect(status().isOk())
            .andExpect(jsonPath("$.cases[0].incident.synthetic").value(true))
            .andExpect(jsonPath("$.cases[0].sensitivity[?(@.omitted=='orders')].severity").value(org.hamcrest.Matchers.contains("NORMAL")))

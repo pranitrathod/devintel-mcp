@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -11,11 +11,11 @@ interface Runbook {citationReview:string;answer:string;evidence:string;tool:stri
 @Component({selector:'incident-workspace', standalone:true, imports:[CommonModule,FormsModule],
 template: `
 <section class="incident">
-  <div class="eyebrow">03 / INCIDENT INTELLIGENCE</div>
-  <h2>Investigate a production incident</h2>
-  <p class="muted">Paste synthetic or sanitized events. Signature matches are hypotheses, not confirmed root causes.</p>
+  <div class="eyebrow">STATELESS ANALYSIS</div>
+  <h2>Analyze your logs</h2>
+  <p class="muted">Use sanitized events only. The gateway processes the text without storing the body. Signature matches are hypotheses.</p>
   <label for="events">Events · UTC timestamp | LOG / METRIC / DEPLOYMENT / TRACE | service | message</label>
-  <textarea id="events" rows="7" [(ngModel)]="raw" maxlength="220000" [disabled]="busy||aiBusy"></textarea>
+  <textarea placeholder="2026-12-12T09:03:00Z | LOG | orders | deadlock detected" id="events" rows="7" [(ngModel)]="raw" maxlength="220000" [disabled]="busy||aiBusy"></textarea>
   <button class="secondary" (click)="loadSample()" [disabled]="busy||aiBusy">Load synthetic incident</button>
   <button (click)="investigate()" [disabled]="busy||aiBusy||!raw.trim()">{{busy?'Correlating…':'Investigate evidence →'}}</button>
   <p *ngIf="error" class="error">{{error}}</p>
@@ -27,7 +27,7 @@ template: `
     <article *ngFor="let h of r.hypotheses" class="hypothesis">
       <strong>{{h.cause}}</strong><p>{{h.signalTypes}} distinct signal type(s) · Evidence #{{h.evidenceIds.join(', #')}}</p>
       <p>{{h.nextCheck}}</p>
-      <button class="secondary" [disabled]="aiBusy" (click)="askRunbook(h)">{{aiBusy?'Retrieving…':'Retrieve AI-assisted runbook'}}</button>
+      <button *ngIf="!demo" class="secondary" [disabled]="aiBusy" (click)="askRunbook(h)">{{aiBusy?'Retrieving…':'Retrieve AI-assisted runbook'}}</button>
     </article>
     <div *ngIf="runbook as a" class="result">
       <h3>Runbook guidance ({{selectedCause}})</h3><p class="warn">{{a.citationReview}}</p><p class="answer">{{a.answer}}</p>
@@ -43,6 +43,7 @@ template: `
 styles:[`.incident{margin-top:24px}.incident button{margin:8px 8px 0 0}.hypothesis,.event{border-top:1px solid #64748b55;padding:12px 0;overflow-wrap:anywhere}.event p{margin:4px 0}.incident pre{white-space:pre-wrap;overflow-wrap:anywhere}`]
 })
 export class IncidentWorkspace {
+  @Input() demo=true;
   raw=''; busy=false; aiBusy=false; error=''; aiError=''; selectedCause='';
   result:Investigation|null=null; runbook:Runbook|null=null;
   constructor(private http:HttpClient){}
@@ -66,6 +67,7 @@ export class IncidentWorkspace {
       events.push({time:new Date(time).toISOString(),kind,service,message:parts.join('|')});
     }
     if(!events.length||events.length>100){this.error='Provide 1 to 100 events.';return;}
+    if(this.demo&&new Blob([JSON.stringify({events})]).size>32768){this.error='Public analysis accepts up to 32 KiB. Try fewer lines.';return;}
     this.busy=true;
     this.http.post<Investigation>('/api/ai/incidents/investigate',{events}).subscribe({
       next:r=>{this.result=r;this.busy=false;},error:()=>{this.error='Investigation failed. Check event limits and the AI gateway.';this.busy=false;}
