@@ -1,4 +1,14 @@
 package io.devintel.aigateway;
+
+import io.devintel.aigateway.analysis.CodeGraph;
+import io.devintel.aigateway.analysis.Correlation;
+import io.devintel.aigateway.analysis.IncidentAnalyzer;
+import io.devintel.aigateway.config.AccessPolicy;
+import io.devintel.aigateway.dto.CodeGraphDtos;
+import io.devintel.aigateway.repository.CaseStore;
+import io.devintel.aigateway.service.RunbookService;
+import io.devintel.aigateway.service.impl.CaseServiceImpl;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import java.util.*;
@@ -15,7 +25,7 @@ class PlatformTest {
           }
           class Orders {}
           """;
-        var api=new CodeGraph().analyze("test",List.of(new CodeGraph.Source("Api.java",java))).units().getFirst();
+        var api=new CodeGraph().analyze("test",List.of(new CodeGraphDtos.Source("Api.java",java))).units().getFirst();
         assertEquals(List.of("Orders"),api.dependencies());
         assertEquals("GET /v1/orders",api.routes().getFirst().mapping());
         assertEquals(List.of("orders.fetch()"),api.routes().getFirst().calls());

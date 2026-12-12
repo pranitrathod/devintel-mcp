@@ -6,6 +6,9 @@ spring:
     username: ${DB_USER:devintel}
     password: ${DB_PASSWORD:devintel-local}
   sql.init.mode: always
+  jpa:
+    hibernate.ddl-auto: none # schema.sql owns the PostgreSQL and pgvector schema
+    open-in-view: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     producer:
