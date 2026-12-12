@@ -18,11 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class KnowledgeServiceImpl implements KnowledgeService {
-    private final KnowledgeDao dao;
+    private final KnowledgeDao knowledgeDao;
     private final EmbeddingModel model;
 
     public KnowledgeServiceImpl(KnowledgeDao dao, EmbeddingModel model) {
-        this.dao = dao;
+        this.knowledgeDao = dao;
         this.model = model;
     }
 
@@ -30,44 +30,44 @@ public class KnowledgeServiceImpl implements KnowledgeService {
     @Transactional
     public DocumentReceipt submit(UploadDocumentRequest upload) {
         if (upload == null) {
-            throw new InvalidKnowledgeRequestException("UploadDocumentRequest request is required");
+            throw new InvalidKnowledgeRequestException("Upload request is required");
         }
         requireText(upload.title(), "title", 200);
         requireText(upload.text(), "text", 50000);
         UUID id = UUID.randomUUID();
-        dao.insertDocument(id, upload.title(), upload.text());
-        dao.enqueue(id);
+        knowledgeDao.insertDocument(id, upload.title(), upload.text());
+        knowledgeDao.enqueue(id);
         return new DocumentReceipt(id, "PENDING");
     }
 
     @Override
     public List<DocumentResponse> documents() {
-        return dao.documents();
+        return knowledgeDao.documents();
     }
 
     @Override
     @Transactional
     public void index(UUID id) {
-        var doc = dao.lock(id);
+        var doc = knowledgeDao.lock(id);
         if (!"PENDING".equals(doc.status())) {
             return;
         }
         var chunks = Chunker.split(doc.body(), 900, 150);
         for (int i = 0; i < chunks.size(); i++) {
             String text = chunks.get(i);
-            dao.insertChunk(id, i, text, model.embed("search_document: " + text));
+            knowledgeDao.insertChunk(id, i, text, model.embed("search_document: " + text));
         }
-        dao.markReady(id);
+        knowledgeDao.markReady(id);
     }
 
     @Override
     public List<SearchHitResponse> search(SearchRequest search) {
         if (search == null) {
-            throw new InvalidKnowledgeRequestException("SearchRequest request is required");
+            throw new InvalidKnowledgeRequestException("Search request is required");
         }
         requireText(search.query(), "query", 2000);
         int limit = search.topK() == null ? 5 : Math.clamp(search.topK(), 1, 10);
-        return dao.nearest(model.embed("search_query: " + search.query()), limit);
+        return knowledgeDao.nearest(model.embed("search_query: " + search.query()), limit);
     }
 
     private void requireText(String value, String field, int limit) {
