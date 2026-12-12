@@ -28,3 +28,17 @@ test('replay distinguishes healthy, degraded, failing and recovery',()=>{
  assert.ok(services.every(s=>condition(s.series[0])==='Healthy'&&condition(s.series[13])==='Healthy'));
  assert.equal(services[0].series[12].rps/services[0].series[0].rps,12);
 });
+
+import {isTableQuestion} from './src/table-question.ts';
+test('routes row prompts separately from code and runbook questions',()=>{
+  for(const q of ['What are the data in xyz table?', 'Show 5 rows from gateway_samples', 'Preview documents','What data is in the chunks table?'])
+    assert.ok(isTableQuestion(q), q);
+  for(const q of ['Which tables does POST /api/knowledge/documents use?','Explain KnowledgeServiceImpl','What causes a database timeout?'])
+    assert.equal(isTableQuestion(q),false,q);
+});
+test('distinguishes measured analytics, metadata, joins and code',()=>{
+ for(const q of ['Which service experienced the highest failure rate between 8 AM and 10 AM?',
+   'Count documents by status','Show chunks per document','Show columns in orders table','List connected tables','Show traffic by route in the last 15 minutes'])
+   assert.ok(isTableQuestion(q),q);
+ assert.equal(isTableQuestion('Explain RequestMetricsFilter.java'),false);
+});

@@ -1,0 +1,5 @@
+Inventory concurrency saturation during checkout
+
+Check a failing trace for capacity_rejected at inventory with HTTP 503, followed by downstream_503 in orders and HTTP 502 at checkout. Compare the inventory rejection count and concurrent demand with the available lookup slots. Look for slower stock reads, a sudden increase in traffic or a reduced concurrency limit. A fast rejection can lower average latency even as availability falls.
+
+For the local lab, repeat the test with a single request in flight. Compare the baseline, burst and recovery error counts. Check that all three services return 200 after the pressure subsides. Do not increase concurrency until downstream capacity has been verified. Preserve the trace ID and measured timestamps. The load is synthetic and provides no evidence about production health.
