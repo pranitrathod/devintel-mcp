@@ -21,6 +21,9 @@ public class KnowledgeServiceImpl implements KnowledgeService {
     @Override
     @Transactional
     public Receipt submit(Upload upload) {
+        if (upload == null) {
+            throw new IllegalArgumentException("Upload request is required");
+        }
         requireText(upload.title(), 200);
         requireText(upload.text(), 50000);
         UUID id = UUID.randomUUID();
@@ -49,13 +52,17 @@ public class KnowledgeServiceImpl implements KnowledgeService {
 
     @Override
     public List<Hit> search(Search search) {
+        if (search == null) {
+            throw new IllegalArgumentException("Search request is required");
+        }
         requireText(search.query(), 2000);
         int limit = search.topK() == null ? 5 : Math.clamp(search.topK(), 1, 10);
         return dao.nearest(model.embed("search_query: " + search.query()), limit);
     }
 
     private void requireText(String value, int limit) {
-        if (value == null || value.isBlank() || value.length() > limit)
+        if (value == null || value.isBlank() || value.length() > limit) {
             throw new IllegalArgumentException("Text required within field limit");
+        }
     }
 }
