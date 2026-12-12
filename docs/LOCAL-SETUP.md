@@ -1,4 +1,5 @@
 # DevIntel 2.0
+After startup, see [live questions and optional PostgreSQL reporting views](LIVE-ANALYTICS.md).
 
 **Engineering and incident intelligence for Java applications**
 

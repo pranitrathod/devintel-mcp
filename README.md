@@ -8,6 +8,8 @@ DevIntel is an engineering assistant for Java developers. It traces REST APIs to
 
 Open [Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask) and try **“What data is in the gateway_samples table?”** for measured requests. Try **“Which tables does POST /api/knowledge/documents write to?”** for a source trace. Local analysts can also ask **“Show 5 rows from documents”** after indexing a runbook. Importing a repository gives access to source code only.
 
+[Live analytics and PostgreSQL setup](docs/LIVE-ANALYTICS.md) · Try **“Show traffic by route in the last 15 minutes”** and enable automatic refresh.
+
 ## Features
 
 - **Code intelligence:** Java source analysis, API flows, SQL tables and dependencies.

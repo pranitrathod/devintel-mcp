@@ -15,6 +15,17 @@ public class TablePreviewDao {
     }
 
     public enum Table {
+        document_status("SELECT status, count(*) FROM documents GROUP BY status ORDER BY status",
+            "status", "documents"),
+        document_chunks("""
+            SELECT d.id, left(d.title,120), d.status, count(c.ordinal)
+            FROM documents d LEFT JOIN chunks c ON c.document_id = d.id
+            GROUP BY d.id ORDER BY d.created_at DESC, d.id
+            """, "id", "title", "status", "chunks"),
+        document_count("SELECT count(*) FROM documents", "row_count"),
+        chunk_count("SELECT count(*) FROM chunks", "row_count"),
+        outbox_count("SELECT count(*) FROM ingestion_outbox", "row_count"),
+        dead_letter_count("SELECT count(*) FROM ingestion_dead_letters", "row_count"),
         documents("SELECT id, left(title, 120), status, created_at FROM documents ORDER BY created_at DESC, id",
             "id", "title", "status", "created_at"),
         chunks("SELECT document_id, ordinal, length(body) FROM chunks ORDER BY document_id, ordinal",
@@ -38,7 +49,7 @@ public class TablePreviewDao {
         if (limit < 1 || limit > 26) throw new IllegalArgumentException();
         List<?> rows = manager.createNativeQuery(table.sql).setMaxResults(limit).getResultList();
         return rows.stream().map(row -> {
-            Object[] values = (Object[]) row;
+            Object[] values = row instanceof Object[] array ? array : new Object[]{row};
             Map<String,Object> result = new LinkedHashMap<>();
             for (int i = 0; i < values.length; i++) result.put(table.columns.get(i), values[i]);
             return result;

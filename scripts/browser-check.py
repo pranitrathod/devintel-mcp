@@ -52,6 +52,16 @@ with sync_playwright() as pw:
     page.get_by_text('Trace POST /api/knowledge/search',exact=True).click()
     assert page.locator('.dbrow').count()==2
     prompt = page.get_by_label("Ask about code")
+    page.get_by_text("Traffic by route",exact=True).click()
+    page.get_by_role("columnheader",name="failure_pct").wait_for()
+    page.get_by_text("Update every 15 seconds",exact=True).click()
+    with page.expect_response("**/api/ai/tables/ask",timeout=22000) as update:
+        page.get_by_text("Pause live updates",exact=True).wait_for()
+    assert update.value.status==200
+    page.get_by_text("Pause live updates",exact=True).click()
+    page.get_by_text("Connected tables",exact=True).click()
+    page.get_by_text("gateway_samples ↗",exact=True).click()
+    page.get_by_role("columnheader",name="elapsed_us").wait_for()
     prompt.fill("What are the data in gateway_samples table?")
     prompt.press("Enter")
     results = page.get_by_role("table",name="Database results")

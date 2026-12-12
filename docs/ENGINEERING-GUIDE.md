@@ -266,7 +266,7 @@ Reload the dashboard to see submitted cases. The sample file uses fabricated inp
 
 ## Ask for rows
 
-POST /api/ai/tables/ask accepts a JSON question and returns the source, UTC read time, selected rows and a hasMore flag. The gateway uses fixed queries and reads one extra row to detect truncation. The default is ten rows and the maximum is 25. Filters and SQL are unsupported. The language model never receives preview results.
+POST /api/ai/tables/ask accepts a JSON question and returns the source, UTC read time, selected rows and a hasMore flag. The gateway uses fixed queries and reads one extra row to detect truncation. The default is ten rows and the maximum is 25. See [live analytics](LIVE-ANALYTICS.md) for supported time windows, counts, joins and reporting views. Arbitrary SQL is unsupported. The language model never receives preview results.
 
 - Public gateway_samples shows recent gateway timings, route labels and status codes from the in-memory H2 database. It resets on restart.
 - In Compose, set DEVINTEL_TOKEN to a random secret of at least 24 characters and enter it in the dashboard header. Both services check it. TablePreviewDao exposes document metadata, chunk lengths, outbox delivery times and dead-letter coordinates. Only connect trusted services on the private Compose network.

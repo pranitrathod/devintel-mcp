@@ -36,3 +36,9 @@ test('routes row prompts separately from code and runbook questions',()=>{
   for(const q of ['Which tables does POST /api/knowledge/documents use?','Explain KnowledgeServiceImpl','What causes a database timeout?'])
     assert.equal(isTableQuestion(q),false,q);
 });
+test('distinguishes measured analytics, metadata, joins and code',()=>{
+ for(const q of ['Which service experienced the highest failure rate between 8 AM and 10 AM?',
+   'Count documents by status','Show chunks per document','Show columns in orders table','List connected tables','Show traffic by route in the last 15 minutes'])
+   assert.ok(isTableQuestion(q),q);
+ assert.equal(isTableQuestion('Explain RequestMetricsFilter.java'),false);
+});

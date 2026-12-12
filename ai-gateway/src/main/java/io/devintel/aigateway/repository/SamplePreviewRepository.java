@@ -13,6 +13,10 @@ public class SamplePreviewRepository {
         this.db = db;
     }
 
+    public long count() {
+        return db.queryForObject("SELECT count(*) FROM gateway_samples", Long.class);
+    }
+
     public List<Map<String,Object>> latest(int limit) {
         return db.query("""
             SELECT observed_ms, operation, status_code, elapsed_us

@@ -24,7 +24,7 @@ public class ChatController {
     @PostMapping("/chat")
     public RunbookAnswer answer(@Valid @RequestBody RunbookQuestion request,
             @RequestHeader(value="Authorization", defaultValue="") String authorization) {
-        if (TableQuestionService.matches(request.question())) {
+        if (tables.matches(request.question())) {
             var preview = tables.answer(request.question(), authorization);
             return new RunbookAnswer(preview.message() + "\n" + preview.rows(),
                 preview.source() + " " + preview.readAt(), "table_preview", "Direct database result");

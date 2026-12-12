@@ -1,10 +1,22 @@
 <div class="heading"><div><small>REPOSITORY · {{graph.repository}}</small><h1>Ask DevIntel</h1>
-<p>Trace a Java method or ask for actual rows from a connected DevIntel table.</p></div><span class="tagline">Java AST · {{graph.evidence.length}} declarations</span></div>
+<p>Trace code, inspect connected tables or compare measured traffic.</p></div><span class="tagline">Java AST · {{graph.evidence.length}} declarations</span></div>
 <section class="question-box">
 <form (ngSubmit)="run(question)"><input name="question" aria-label="Ask about code" [(ngModel)]="question" maxlength="500" placeholder="What data is in the gateway_samples table?"><button class="primary" [disabled]="!question.trim()">Ask ↗</button></form>
-<div class="suggestions"><button class="primary" (click)="run('Show the latest 10 rows from gateway_samples')">View live rows ↗</button>@for(q of examples;track $index){<button (click)="run(q)">{{q}}</button>}</div>
+<div class="suggestions"><button class="primary" (click)="run('Show the latest 10 rows from gateway_samples')">View live rows ↗</button><button (click)="run('Show traffic by route in the last 15 minutes')">Traffic by route</button>
+<button (click)="run('List connected tables')">Connected tables</button>
+@if(!demo){
+  <button (click)="run('Count documents by status')">Indexing status</button>
+  <button (click)="run('Show chunks per document')">Chunks per document</button>
+  <button (click)="askRunbooks()" [disabled]="pending||!question.trim()">Ask runbooks with AI ↗</button>
+}
+@for(q of examples;track $index){<button (click)="run(q)">{{q}}</button>}</div>
 </section>
-@if(reading){
+@if(runbook;as draft){
+  <section class="reply"><small>LOCAL MODEL · VERIFY SOURCES</small><h2>{{submitted}}</h2>
+    <pre>{{draft.answer}}</pre><p>{{draft.citationReview}}</p>
+    <details><summary>Retrieved evidence</summary><pre>{{draft.evidence}}</pre></details>
+  </section>
+} @else if(reading&&!table){
   <section class="reply" role="status">Reading the database…</section>
 } @else if(tableError){
   <section class="reply"><h2>Table lookup</h2><p role="alert">{{tableError}}</p>
@@ -12,7 +24,17 @@
 } @else if(table){
   <section class="reply">
     <div class="row"><small>DATABASE RESULT · {{table.source}}</small><button (click)="run(submitted)">Refresh rows ↻</button></div>
-    <h2>{{table.table}}</h2><p>{{table.message}} Read {{table.readAt|date:'MMM d, HH:mm:ss':'UTC'}} UTC.</p>
+    <h2>{{table.table}}</h2>
+    @if(table.table!=='Available tables'){
+      <button class="link" (click)="watch(!watching)">{{watching?'Pause live updates':'Update every 15 seconds'}}</button>
+      @if(reading){<small role="status"> Updating…</small>}
+    }<p>{{table.message}} Read {{table.readAt|date:'MMM d, HH:mm:ss':'UTC'}} UTC.</p>
+    @if(table.table==='Available tables'){
+      <div class="suggestions">@for(row of table.rows;track $index){
+        <button (click)="run('Show data in '+row['table']+' table')">{{row['table']}} ↗</button>
+      }</div>
+      @if(!demo&&!token){<p>Enter your analyst token and refresh to include authorized reporting views.</p>}
+    }
     @if(table.rows.length){
       <div class="tableScroll"><table aria-label="Database results">
         <thead><tr>@for(column of columns;track column){<th>{{column}}</th>}</tr></thead>
@@ -22,7 +44,7 @@
     @if(table.hasMore&&table.rows.length<25){<button class="link" (click)="run('Show 25 rows from '+table.table)">Show up to 25 rows →</button>}
     @if(table.hasMore&&table.rows.length===25){<p>Preview limited to 25 rows.</p>}
     <p>Read-only query · Selected columns only · Rows are never sent to the model.</p>
-    @if(table.table==='gateway_samples'){<p>Measured gateway requests since startup. Duration is in microseconds. Only the latest 5,000 samples are retained.</p>}
+    @if(table.table==='gateway_samples'){<p>Measured gateway requests since startup. Raw durations use microseconds. Average latency uses milliseconds. Only the latest 5,000 samples are retained.</p>}
     <div class="suggestions">@for(name of tables;track name){<button (click)="run('Show data in '+name+' table')">{{name}}</button>}</div>
   </section>
 } @else if(result.length){
@@ -45,6 +67,8 @@
   }
   <p>Static matches can miss dynamic SQL, asynchronous work and calls across services. Overloads can add possible paths. @if(demo){The public replay uses source analysis. Model explanations run in the local stack.}</p>
 </section>
+} @else if(pending||ai){
+<section class="reply" role="status">{{pending?'Retrieving indexed evidence…':ai}}</section>
 } @else {
 <section class="reply"><h2>No source match</h2><p>Try an exact class name or a full HTTP method and path from Code explorer.</p></section>
 }

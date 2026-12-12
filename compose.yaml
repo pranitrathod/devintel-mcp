@@ -60,6 +60,11 @@ services:
     build: {context: ., dockerfile: ai-gateway/Dockerfile}
     environment:
       MCP_URL: http://mcp-server:8082
+      REPORTS_URL: ${REPORTS_URL:-}
+      REPORTS_USER: ${REPORTS_USER:-}
+      REPORTS_PASSWORD: ${REPORTS_PASSWORD:-}
+      REPORTS_VIEWS: ${REPORTS_VIEWS:-}
+      ANALYTICS_ZONE: ${ANALYTICS_ZONE:-Asia/Kolkata}
       KNOWLEDGE_URL: http://knowledge-service:8081
       SPRING_DATA_REDIS_HOST: redis
       DEVINTEL_TOKEN: ${DEVINTEL_TOKEN:-}
