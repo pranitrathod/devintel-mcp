@@ -6,7 +6,7 @@ export interface Case {
  latency:{time:string;millis:number}[];
  investigation:{timeline:Entry[];hypotheses:Hypothesis[];observedServices:string[];assessment:string}
 }
-export interface View {incident:Case;related:string[]}
+export interface View {incident:Case;related:string[];sensitivity:{omitted:string;severity:string;affected:number;lead:string}[]}
 export interface Unit {name:string;path:string;dependencies:string[];methods:string[];routes:{mapping:string;method:string;line:number;calls:string[]}[]}
 export interface Graph {repository:string;units:Unit[];skipped:string[]}
 

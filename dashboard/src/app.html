@@ -93,6 +93,21 @@
   <h1>{{titleText}}</h1><p>{{current.investigation.assessment}}</p>
   <h3>Observed</h3>{{current.investigation.observedServices.join(', ')}}
   <h3>Potential impact</h3>{{current.exposed.join(', ')||'No trigger'}}<p>At least 1,000 ms p95 or two matching signal types within five minutes on one service. Includes callers.</p>
+  @if(sensitivity.length){
+    <h3>What if a service stopped reporting?</h3>
+    <p>Exclude one source from the replay. Keep the call graph fixed and rerun detection.</p>
+    @for(trial of sensitivity;track trial.omitted){
+      <button class="omit" [class.active]="omitted===trial.omitted" (click)="omitted=trial.omitted">{{trial.omitted}}</button>
+    }
+    @for(trial of sensitivity;track trial.omitted){
+      @if(omitted===trial.omitted){
+        <article class="trial"><strong>{{current.severity}} → {{trial.severity}}</strong>
+        <p>Services at risk · {{current.exposed.length}} → {{trial.affected}}</p>
+        <p>Leading match · {{trial.lead}}</p>
+        A missing alert can indicate lost visibility. It does not prove recovery.</article>
+      }
+    }
+  }
   <h3>Verification checklist</h3>
   @for(h of current.investigation.hypotheses;track h.cause){<p>{{h.nextCheck}} <b>#{{h.evidenceIds.join(', #')}}</b></p>}
   @if(demo){<p>Read-only replay · AI generation is offline. This report uses rules and recorded evidence.</p>}

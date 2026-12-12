@@ -11,7 +11,8 @@ import static io.devintel.aigateway.Correlation.*;
 @RestController
 @RequestMapping("/api/ai/cases")
 class CaseController {
-    record View(Case incident,List<String> related) {}
+    record Sensitivity(String omitted,String severity,int affected,String lead) {}
+    record View(Case incident,List<String> related,List<Sensitivity> sensitivity) {}
     record Feed(boolean demo,List<View> cases) {}
     private final Correlation engine;
     private final CaseStore store;
@@ -19,16 +20,33 @@ class CaseController {
     private final AccessPolicy policy;
     private final MeterRegistry metrics;
     private final List<Case> samples;
+    private final Feed replay;
 
     CaseController(Correlation engine,CaseStore store,ObjectProvider<ChatController> ai,AccessPolicy policy,MeterRegistry metrics){
         this.engine=engine;this.store=store;this.ai=ai;this.policy=policy;this.metrics=metrics;
         samples=Replay.cases(engine);
+        replay=new Feed(true,samples.stream().map(c->new View(c,engine.related(c,samples),sensitivity(c))).toList());
     }
+    // Remove observations only. Keep topology fixed so propagation is still comparable.
+    private List<Sensitivity> sensitivity(Case c) {
+        var results=new ArrayList<Sensitivity>();
+        for(var service:c.investigation().observedServices()){
+            var retained=c.investigation().timeline().stream().filter(e->!service.equals(e.service()))
+                .map(e->new IncidentAnalyzer.Event(e.time(),e.kind(),e.service(),e.message())).toList();
+            if(retained.isEmpty()) continue;
+            var rerun=engine.evaluate(c.id(),new Batch(retained,c.links()),true);
+            results.add(new Sensitivity(service,rerun.severity(),rerun.exposed().size(),
+                rerun.investigation().hypotheses().stream().findFirst().map(IncidentAnalyzer.Hypothesis::cause).orElse("No match")));
+        }
+        return List.copyOf(results);
+    }
+
     @GetMapping Feed list(){
+        if(policy.demo) return replay;
         var all=new ArrayList<Case>();
-        if(!policy.demo) all.addAll(store.recent());
+        all.addAll(store.recent());
         all.addAll(samples);
-        return new Feed(policy.demo,all.stream().map(c->new View(c,engine.related(c,all))).toList());
+        return new Feed(policy.demo,all.stream().map(c->new View(c,engine.related(c,all),c.synthetic()?sensitivity(c):List.of())).toList());
     }
 
     @PostMapping Case ingest(@RequestHeader("Idempotency-Key") UUID id,@RequestBody Batch batch) {

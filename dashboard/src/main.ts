@@ -16,6 +16,7 @@ class App implements OnInit,OnDestroy {
   page='Incidents'; light=false; demo=true; loading=true; loadError=''; views:View[]=[]; current!:Case;
   related:string[]=[]; map!:ReturnType<typeof layout>; selected=''; focus:number[]=[]; showMetrics=false;
   token=''; repo=''; graph?:Graph; unit?:Unit; filter=''; affected:Unit[]=[]; report=false; generated?:Answer;
+  omitted=""; sensitivity:View["sensitivity"]=[];
   point=-1; peak=0; line=''; ceiling=0;
   ngOnInit(){this.reload();this.loadCode();}
   reload(id?:string){
@@ -27,7 +28,7 @@ class App implements OnInit,OnDestroy {
   }
   select(id:string){
     const v=this.views.find(x=>x.incident.id===id)!;
-    this.current=v.incident;this.related=v.related;this.map=layout(this.current);this.selected='';this.focus=[];this.showMetrics=false;this.report=false;this.generated=undefined;this.error='';
+    this.sensitivity=v.sensitivity;this.omitted="";this.current=v.incident;this.related=v.related;this.map=layout(this.current);this.selected='';this.focus=[];this.showMetrics=false;this.report=false;this.generated=undefined;this.error='';
     this.point=-1;this.peak=Math.max(0,...this.current.latency.map(p=>p.millis));
     this.ceiling=Math.max(1200,Math.ceil(this.peak/500)*500);
     this.line=this.current.latency.map((p,i)=>this.x(i)+','+this.y(p.millis)).join(' ');

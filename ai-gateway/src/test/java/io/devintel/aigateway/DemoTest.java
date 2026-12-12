@@ -16,6 +16,7 @@ class DemoTest {
     @Test void onlyReadOnlySurfacesArePublic() throws Exception {
         mvc.perform(get("/api/ai/cases")).andExpect(status().isOk())
            .andExpect(jsonPath("$.cases[0].incident.synthetic").value(true))
+           .andExpect(jsonPath("$.cases[0].sensitivity[?(@.omitted=='orders')].severity").value(org.hamcrest.Matchers.contains("NORMAL")))
            .andExpect(header().string("X-Frame-Options","DENY"));
         mvc.perform(get("/api/ai/code")).andExpect(status().isOk())
            .andExpect(jsonPath("$.units[?(@.name=='CaseController')]").isNotEmpty());
