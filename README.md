@@ -1,5 +1,10 @@
 # DevIntel 2.0
 
+## Latest developer documentation
+
+For the newest Windows setup, source-code walkthrough, REST APIs, PostgreSQL tables, Kafka inspection and MCP instructions, see the [updated DevIntel 2.0 README on the feature branch](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/README.md) and [engineering guide](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/docs/ENGINEERING-GUIDE.md). The latest validation and Kafka changes are on the feature branch; use that branch to follow the current guide.
+
+
 [Open the incident dashboard](https://devintel-ops-pranit.onrender.com) · [Interview walkthrough](DEMO.md) · [CI](https://github.com/pranitrathod/devintel-mcp/actions)
 
 DevIntel investigates an incident from two angles. The incident workspace connects time-ordered observations to candidate causes and potential callers. The Java explorer traces a controller to the types it depends on, then walks the same graph backwards to estimate which APIs a code change could affect.
