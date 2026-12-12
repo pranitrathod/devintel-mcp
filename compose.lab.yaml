@@ -1,0 +1,46 @@
+# Optional. These workloads have no host ports or external network access.
+x-workload: &workload
+  image: devintel-traffic-lab:local
+  networks: [lab]
+  mem_limit: 256m
+  healthcheck:
+    test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8090'"]
+    interval: 4s
+    timeout: 3s
+    retries: 30
+
+services:
+  inventory:
+    <<: *workload
+    build: {context: ., dockerfile: traffic-lab/Dockerfile}
+    environment:
+      SPRING_PROFILES_ACTIVE: inventory
+      SPRING_APPLICATION_NAME: inventory
+  orders:
+    <<: *workload
+    pull_policy: never
+    environment:
+      SPRING_PROFILES_ACTIVE: orders
+      SPRING_APPLICATION_NAME: orders
+      DOWNSTREAM_URL: http://inventory:8090
+    depends_on:
+      inventory: {condition: service_healthy}
+  checkout:
+    <<: *workload
+    pull_policy: never
+    environment:
+      SPRING_PROFILES_ACTIVE: checkout
+      SPRING_APPLICATION_NAME: checkout
+      DOWNSTREAM_URL: http://orders:8090
+    depends_on:
+      orders: {condition: service_healthy}
+  ai-gateway:
+    networks: [default, lab]
+    environment:
+      DEVINTEL_LAB_ENABLED: "true"
+      LAB_CHECKOUT_URL: http://checkout:8090
+    depends_on:
+      checkout: {condition: service_healthy}
+networks:
+  lab:
+    internal: true

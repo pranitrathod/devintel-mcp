@@ -8,6 +8,7 @@
     <button [class.active]="page==='Ask DevIntel'" (click)="askAbout('')"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h4"/></svg>Ask DevIntel</button>
     <button [class.active]="page==='Service health'" (click)="go('Service health')"><svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V4M16 18v-6M22 18V7"/></svg>Health replay</button>
     <button (click)="go('Investigate')" [class.active]="page==='Investigate'"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7" fill="none"/><path d="M15 15l6 6"/></svg>Analyze logs</button>
+    @if(labEnabled){<button (click)="go('Traffic lab')" [class.active]="page==='Traffic lab'">Traffic lab</button>}
     @if(!demo){<button (click)="go('Knowledge')" [class.active]="page==='Knowledge'">Knowledge</button>}
   </nav>
   <div class="recent"><small>{{demo?'SYNTHETIC INCIDENTS':'RECENT INCIDENTS'}}</small>
@@ -27,6 +28,10 @@
   <button class="theme" (click)="light=!light" aria-label="Toggle theme">{{light?'☾':'☼'}}</button></div>
 </header>
 <main>
+@if(page==='Traffic lab'){
+  @if(labEnabled){<traffic-lab [token]="token" (completed)="reload()" (analytics)="askAbout($event)" (investigate)="go('Incidents');reload($event)"/>}
+  @else{<p>Traffic lab requires the local Compose lab profile.</p>}
+}
 @if(page==='Live traffic'){<live-telemetry (navigate)="go($event)"/>}
 @if(page==='Service health'){<health-replay [demo]="demo" (investigate)="select('INC-1042');go('Incidents')"/>}
 @if(page==='Ask DevIntel'){

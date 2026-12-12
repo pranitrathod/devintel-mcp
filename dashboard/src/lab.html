@@ -1,0 +1,62 @@
+<div class="heading"><div><small>LOCAL ONLY · SYNTHETIC LOAD</small>
+<h1>Traffic lab</h1><p>Follow one request through checkout, orders and inventory. Timings and HTTP responses come from running services.</p></div></div>
+<section class="setup">
+  <div><small>CONCURRENT REQUESTS</small>
+    <div class="choices">@for(n of [1,4,8,12,16];track n){
+      <button [disabled]="busy" [class.chosen]="burst===n" (click)="burst=n;retryKey=''">{{n}}</button>
+    }</div>
+  </div>
+  <div><strong>2 inventory slots · 200 ms simulated lookup</strong>
+    <p>Three sequential requests, one burst, then three recovery checks. Choose 1 for a control run.</p>
+  </div>
+  <button class="primary" (click)="run()" [disabled]="busy||!token.trim()">{{busy?'Measuring…':retryKey?'Retry run':'Run traffic ↗'}}</button>
+</section>
+@if(!token.trim()){<p role="status">Enter your local analyst token in the header to start.</p>}
+@if(error){<p class="error" role="alert">{{error}}</p>}
+@if(busy){<section class="pulse" role="status">Collecting traces and checking recovery…</section>}
+@if(result;as run){
+  <div class="row"><small>RUN {{run.id.slice(0,8)}} · BURST OF {{run.burst}}</small>
+    <button class="link" (click)="analytics.emit('Which lab service had the highest failure rate in the last 15 minutes?')">Ask about recent runs ↗</button>
+  </div>
+  <div class="grid">@for(p of phases;track p){
+    @if(summary(p,'checkout');as stat){
+      <button class="cell" [class.chosen]="phase===p" (click)="choose(p)">
+        <small>{{p}}</small>
+        <strong [class.bad]="stat.failures">{{stat.failures}} / {{stat.total}} failed</strong>
+        <span>Checkout p95 · {{stat.p95|number:'1.1-1'}} ms</span>
+      </button>
+    }
+  }</div>
+  <section>
+    <div class="row"><small>{{phase}} · OBSERVED SERVICE PATH</small><span>{{run.incident.severity}} · full run</span></div>
+    <div class="grid">@for(name of services;track name){
+      @if(summary(phase,name);as stat){
+        <div class="cell"><small>{{name|uppercase}}</small>
+          <strong [class.bad]="stat.failures">{{stat.failures?'Failing':'Healthy'}}</strong>
+          <span>{{stat.failures}} HTTP 5xx · {{stat.p95|number:'1.1-1'}} ms p95</span>
+        </div>
+      }
+    }</div>
+    <h3>{{run.incident.investigation.hypotheses.at(0)?.cause||'No matching failure signature'}}</h3>
+    <p>{{run.incident.investigation.hypotheses.at(0)?.nextCheck}}</p>
+    @if(run.incident.triggers.length){
+      <button class="primary" (click)="investigate.emit(run.incident.id)">Investigate incident →</button>
+    }
+  </section>
+  <section>
+    <small>REQUESTS · SELECT AN HTTP STATUS</small>
+    <div class="choices">@for(h of entries;track h.traceId){
+      <button [class.bad]="h.statusCode>=500" [class.chosen]="traceId===h.traceId" (click)="traceId=h.traceId">{{h.statusCode}}</button>
+    }</div>
+    <p>Trace <code>{{traceId}}</code></p>
+    @for(h of trace;track h.spanId){
+      <div class="hop"><div><b>{{h.service}}</b> · <span [class.bad]="h.statusCode>=500">{{h.statusCode}}</span>
+        <div>{{h.signal}} · {{h.observedAt|date:'HH:mm:ss.SSS':'UTC'}} UTC</div></div>
+        <div><div class="bar" [class.failed]="h.statusCode>=500" [style.width.%]="100*h.elapsedUs/duration"></div>
+          <code>{{h.spanId}}</code></div>
+        <b>{{h.elapsedUs/1000|number:'1.2-2'}} ms</b>
+      </div>
+    }
+    <p>Bars compare inclusive handler durations. Parent calls include downstream time.</p>
+  </section>
+}

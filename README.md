@@ -10,6 +10,8 @@ Open [Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask) and try **“
 
 [Live analytics and PostgreSQL setup](docs/LIVE-ANALYTICS.md) · Try **“Show traffic by route in the last 15 minutes”** and enable automatic refresh.
 
+[Run the local traffic lab](docs/TRAFFIC-LAB.md) to trace checkout → orders → inventory, measure overload and investigate recovery. The public demo cannot launch traffic.
+
 ## Features
 
 - **Code intelligence:** Java source analysis, API flows, SQL tables and dependencies.

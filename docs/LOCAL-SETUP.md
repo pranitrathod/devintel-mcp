@@ -1,4 +1,5 @@
 # DevIntel 2.0
+For the three-service incident exercise, use [Traffic lab setup](TRAFFIC-LAB.md).
 After startup, see [live questions and optional PostgreSQL reporting views](LIVE-ANALYTICS.md).
 
 **Engineering and incident intelligence for Java applications**

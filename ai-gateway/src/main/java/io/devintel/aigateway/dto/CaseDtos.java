@@ -30,5 +30,10 @@ public final class CaseDtos {
 
     public record Case(String id, boolean synthetic, Investigation investigation,
                        List<Link> links, List<Sample> latency, Set<String> exposed,
-                       List<Integer> triggers, String severity) {}
+                       List<Integer> triggers, String severity) {
+        // Redis compares serialized evidence on replay. Keep set ordering stable across JSON round trips.
+        public Case {
+            exposed = java.util.Collections.unmodifiableSortedSet(new java.util.TreeSet<>(exposed));
+        }
+    }
 }

@@ -27,6 +27,10 @@ GRANT USAGE ON SCHEMA devintel_reports TO ci_reports;
 GRANT SELECT ON devintel_reports.service_events TO ci_reports;
 SQL
 fi
+if [[ "${GITHUB_ACTIONS:-}" == true || "${VERIFY_LAB:-}" == true ]]; then
+  export COMPOSE_FILE="$COMPOSE_FILE:compose.lab.yaml"
+  docker compose build inventory
+fi
 docker compose up -d --build knowledge-service mcp-server ai-gateway
 curl --retry 35 --retry-delay 3 --retry-all-errors -fsS http://localhost:8083/actuator/health
 python3 scripts/smoke.py
@@ -92,3 +96,7 @@ result=json.load(urllib.request.urlopen(req,timeout=180))
 assert result["answer"].strip() and any("ingestion_outbox" in f for f in result["retrieved"])
 print("Code retrieval and generation passed",len(result["answer"]))
 PY
+
+if [[ "${GITHUB_ACTIONS:-}" == true || "${VERIFY_LAB:-}" == true ]]; then
+  LAB_VERIFY_AI=true python3 scripts/lab-check.py
+fi
