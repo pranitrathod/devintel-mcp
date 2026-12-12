@@ -29,13 +29,13 @@ flowchart LR
     G --> C[Ollama chat]
 ```
 
-Java 21 · Spring Boot · Angular · Spring AI · Kafka · Redis · PostgreSQL · pgvector · MCP · Docker.
+Java 21 · Spring Boot · Spring Data JPA · Hibernate · Angular · Spring AI · Kafka · Redis · PostgreSQL · pgvector · MCP · Docker.
 
 ## Explore the code
 
-The latest refactoring is on [feature/incident-intelligence](https://github.com/pranitrathod/devintel-mcp/tree/feature/incident-intelligence). The knowledge service now separates controllers, DTOs, service interfaces, service implementations, DAOs, repositories, exceptions and Kafka components.
+The latest refactoring is on [feature/incident-intelligence](https://github.com/pranitrathod/devintel-mcp/tree/feature/incident-intelligence). The knowledge service now separates controllers, DTOs, service interfaces, service implementations, DAOs, JPA entities, Spring Data repositories, exceptions and Kafka components.
 
-Start with the [REST controller](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/java/io/devintel/knowledgeservice/controller/KnowledgeController.java), [SQL repository](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/java/io/devintel/knowledgeservice/repository/JdbcKnowledgeDao.java) and [database schema](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/resources/schema.sql).
+Start with the [REST controller](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/java/io/devintel/knowledgeservice/controller/KnowledgeController.java), [JPA repositories](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/java/io/devintel/knowledgeservice/repository/DocumentRepository.java) and [database schema](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/knowledge-service/src/main/resources/schema.sql).
 
 ## Run locally
 
