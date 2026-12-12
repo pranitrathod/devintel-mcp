@@ -4,7 +4,7 @@ This guide is for a Java developer who wants to understand the source, run the s
 
 ## Package layout (current)
 
-The knowledge service now has controller, dto, service/impl, dao, repository, exception, kafka and config packages. The JDBC repository implements KnowledgeDao; no JPA entity is needed for this SQL-first implementation. Kafka producer and consumer are separate classes. REST JSON and topic names are unchanged.
+The knowledge service now has controller, dto, service/impl, dao, repository, exception, kafka and config packages. JpaKnowledgeDao implements KnowledgeDao and delegates to Spring Data JPA repositories. The entity package maps all four PostgreSQL tables. Native SQL remains in the repositories for vector search, outbox locking and idempotent inserts. Kafka producer and consumer are separate classes. REST JSON and topic names are unchanged.
 
 ## 1. What problem are we solving?
 
@@ -14,7 +14,7 @@ There are three independent evidence paths: static Java analysis, submitted inci
 
 ## 2. Trace the backend like a developer
 
-A controller handles the HTTP contract. A DTO carries typed input/output. A service interface describes the operation; its implementation validates requests and coordinates business logic. A DAO abstracts persistence. Its JDBC implementation owns SQL. Central exception advice turns expected failures into HTTP errors.
+A controller handles the HTTP contract. A DTO carries typed input/output. A service interface describes the operation; its implementation validates requests and coordinates business logic. A DAO abstracts persistence. Its JPA implementation delegates to Spring Data repositories, which own JPQL and native SQL. Central exception advice turns expected failures into HTTP errors.
 
 Example: upload a runbook.
 
@@ -23,8 +23,8 @@ POST /api/knowledge/documents
   KnowledgeController.upload(Upload)
     KnowledgeService.submit(...)
       KnowledgeServiceImpl.submit(...)
-        JdbcKnowledgeDao.insertDocument(...)
-        JdbcKnowledgeDao.enqueue(...)
+        JpaKnowledgeDao.insertDocument(...)
+        JpaKnowledgeDao.enqueue(...)
   HTTP 202 + Receipt(id, PENDING)
 ```
 
@@ -50,7 +50,7 @@ The source uses Java records for several DTOs. Some incident/chat endpoints stil
 | Knowledge HTTP API | [KnowledgeController](../knowledge-service/src/main/java/io/devintel/knowledgeservice/controller/KnowledgeController.java) |
 | Typed request and response records | [request/response DTOs](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dto) |
 | Business interface and transactions | [KnowledgeService](../knowledge-service/src/main/java/io/devintel/knowledgeservice/service/KnowledgeService.java), [KnowledgeServiceImpl](../knowledge-service/src/main/java/io/devintel/knowledgeservice/service/impl/KnowledgeServiceImpl.java) |
-| SQL and persistence | [KnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/KnowledgeDao.java), [JdbcKnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/repository/JdbcKnowledgeDao.java) |
+| SQL and persistence | [KnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/KnowledgeDao.java), [JpaKnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/JpaKnowledgeDao.java) |
 | Producer, consumer, retry | [Kafka producer and consumer](../knowledge-service/src/main/java/io/devintel/knowledgeservice/kafka) |
 | HTTP error handling | [GlobalExceptionHandler](../knowledge-service/src/main/java/io/devintel/knowledgeservice/exception/GlobalExceptionHandler.java), [ApiExceptionHandler](../ai-gateway/src/main/java/io/devintel/aigateway/ApiExceptionHandler.java) |
 | Live monitoring | [Telemetry package](../ai-gateway/src/main/java/io/devintel/aigateway/telemetry) |
@@ -59,6 +59,10 @@ The source uses Java records for several DTOs. Some incident/chat endpoints stil
 | Java code understanding | [CodeGraph](../ai-gateway/src/main/java/io/devintel/aigateway/CodeGraph.java), [JavaEvidence](../ai-gateway/src/main/java/io/devintel/aigateway/JavaEvidence.java), [CodeAssistant](../ai-gateway/src/main/java/io/devintel/aigateway/CodeAssistant.java) |
 | RAG orchestration | [RunbookService](../ai-gateway/src/main/java/io/devintel/aigateway/RunbookService.java), [MCP server module](../mcp-server) |
 | Tests | [Gateway tests](../ai-gateway/src/test), [Knowledge tests](../knowledge-service/src/test), [CI](../.github/workflows/ci.yml) |
+
+## Spring Data JPA persistence
+
+The knowledge service uses Hibernate and four Spring Data repositories: DocumentRepository, OutboxRepository, ChunkRepository and DeadLetterRepository. Entity mappings are in the entity package. JpaKnowledgeDao implements the original DAO interface so controller, service and Kafka contracts stay stable. Standard saves use JpaRepository; JPQL handles metadata and document status; native queries preserve pgvector cosine search, outbox SKIP LOCKED and duplicate-safe inserts. schema.sql remains the database authority; Hibernate does not create or update tables. The H2 gateway telemetry module retains JdbcTemplate.
 
 ## 4. Database design
 
@@ -179,7 +183,7 @@ Free hosting can sleep. The public service runs one unprivileged container. The 
 1. RequestMetricsFilter times completed requests to a fixed list of gateway routes. It saves only a route label, timestamp, HTTP status and duration. Health polling and static files are excluded. A failed telemetry insert increments a dropped-samples counter.
 2. TelemetryController accepts GET /api/ai/telemetry/live?minutes=15. TelemetryServiceImpl validates the time window, groups calls by operation and derives nearest-rank p95, HTTP 4xx and 5xx counts and twelve time buckets. HealthWindowDto defines the response. ApiExceptionHandler produces structured errors.
 3. JdbcTelemetryDao uses a bounded 5,000-slot H2 table per process. This free-tier choice loses data on restart. High traffic can truncate the requested window. Database writes add request overhead. The dashboard includes its own code and case fetches. These figures describe this instance only. A successful HTTP response does not prove all downstream dependencies are healthy.
-4. CaseController delegates to CaseServiceImpl. Report generation and chat share RunbookService. KnowledgeServiceImpl owns PostgreSQL transaction boundaries and depends on KnowledgeDao. JdbcKnowledgeDao holds the SQL. Typed request, receipt, document and hit records are in request/response DTOs. PostgreSQL indexing is independent of the H2 request monitor.
+4. CaseController delegates to CaseServiceImpl. Report generation and chat share RunbookService. KnowledgeServiceImpl owns PostgreSQL transaction boundaries and depends on KnowledgeDao. JpaKnowledgeDao delegates to Spring Data JPA repositories; native SQL lives in the repositories. Typed request, receipt, document and hit records are in request/response DTOs. PostgreSQL indexing is independent of the H2 request monitor.
 
 ## Architecture
 
@@ -252,7 +256,7 @@ Reload the dashboard to see submitted cases. The sample file uses fabricated inp
 
 ## Ask DevIntel and service health
 
-[Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask) accepts a class, method or HTTP verb and path. Try “Which tables does POST /api/knowledge/documents write to?” and compare it with GET on the same path. KnowledgeController calls KnowledgeServiceImpl.submit through KnowledgeService. The transaction invokes JdbcKnowledgeDao.insertDocument and enqueue to write documents and ingestion_outbox. The Kafka worker indexes chunks later, outside that synchronous path.
+[Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask) accepts a class, method or HTTP verb and path. Try “Which tables does POST /api/knowledge/documents write to?” and compare it with GET on the same path. KnowledgeController calls KnowledgeServiceImpl.submit through KnowledgeService. The transaction invokes JpaKnowledgeDao.insertDocument and enqueue to write documents and ingestion_outbox. The Kafka worker indexes chunks later, outside that synchronous path.
 
 - The public client ranks method facts from JavaParser and follows unique local type and method names through injected fields. It shows clickable declarations, a data-access summary and source line references. Raw query strings stay out of the response. Ask about the deployed snapshot, or import a public repository through Code explorer on the analyst stack.
 - The extractor recognizes literal JDBC statements, simple Spring Data queries and explicit entity mappings. It identifies procedure calls, without inspecting database-side procedure bodies. SQL token matching can miss nested or dynamically constructed statements. Inherited repository methods show a JPA candidate. Ambiguous names, overloaded methods and indirect calls require manual verification. Links target the branch or imported HEAD, which may move after indexing.

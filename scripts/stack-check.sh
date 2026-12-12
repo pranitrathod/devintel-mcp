@@ -28,8 +28,8 @@ python3 - <<'PY'
 import json,os,urllib.request
 base="http://localhost:8083/api/ai/code"
 graph=json.load(urllib.request.urlopen(base))
-facts=[json.dumps(f)[:900] for f in graph["evidence"] if f["owner"]=="JdbcKnowledgeDao" and f["method"] in ("insertDocument","enqueue")]
-assert facts
+facts=[json.dumps(f)[:900] for f in graph["evidence"] if f["owner"]=="JpaKnowledgeDao" and f["method"] in ("insertDocument","enqueue")]
+assert facts and any("documents" in f for f in facts) and any("ingestion_outbox" in f for f in facts), facts
 req=urllib.request.Request(base+"/explain",data=json.dumps({"question":"Which tables do insertDocument and enqueue write to?", "facts":facts}).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+os.environ["DEVINTEL_TOKEN"]})
 result=json.load(urllib.request.urlopen(req,timeout=180))
 assert result["answer"].strip() and any("ingestion_outbox" in f for f in result["retrieved"])

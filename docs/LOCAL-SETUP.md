@@ -135,7 +135,7 @@ REST Controller
     -> Service interface
     -> ServiceImpl (validation, business logic, transactions)
     -> DAO interface
-    -> JDBC DAO implementation
+    -> JPA DAO implementation
     -> Database
     -> Response DTO
 ```
@@ -149,7 +149,7 @@ This is the design used by the knowledge and telemetry modules, not a claim that
 | Service | [KnowledgeService](../knowledge-service/src/main/java/io/devintel/knowledgeservice/service/KnowledgeService.java) |
 | Service implementation | [KnowledgeServiceImpl](../knowledge-service/src/main/java/io/devintel/knowledgeservice/service/impl/KnowledgeServiceImpl.java) |
 | DAO | [KnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/KnowledgeDao.java) |
-| SQL implementation | [JdbcKnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/repository/JdbcKnowledgeDao.java) |
+| SQL implementation | [JpaKnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/JpaKnowledgeDao.java) |
 | Exception handling | [GlobalExceptionHandler](../knowledge-service/src/main/java/io/devintel/knowledgeservice/exception/GlobalExceptionHandler.java), [ApiExceptionHandler](../ai-gateway/src/main/java/io/devintel/aigateway/ApiExceptionHandler.java) |
 | Kafka | [Kafka producer and consumer](../knowledge-service/src/main/java/io/devintel/knowledgeservice/kafka) |
 | MCP and RAG | [MCP module](../mcp-server), [RunbookService](../ai-gateway/src/main/java/io/devintel/aigateway/RunbookService.java) |

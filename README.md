@@ -29,7 +29,7 @@ flowchart LR
     G --> C[Ollama chat]
 ```
 
-Java 21 · Spring Boot · Angular · Spring AI · Kafka · Redis · PostgreSQL · pgvector · MCP · Docker.
+Java 21 · Spring Boot · Spring Data JPA · Hibernate · Angular · Spring AI · Kafka · Redis · PostgreSQL · pgvector · MCP · Docker.
 
 ## Read the backend
 
@@ -40,14 +40,15 @@ controller/   KnowledgeController
 dto/          UploadDocumentRequest, DocumentReceipt, SearchRequest...
 service/      KnowledgeService
 service/impl/ KnowledgeServiceImpl
-dao/          KnowledgeDao
-repository/   JdbcKnowledgeDao (actual SQL)
+entity/       DocumentEntity, OutboxEntity, ChunkEntity, DeadLetterEntity
+dao/          KnowledgeDao, JpaKnowledgeDao
+repository/   DocumentRepository, OutboxRepository, ChunkRepository, DeadLetterRepository
 exception/    GlobalExceptionHandler, custom exceptions
 kafka/        DocumentEventProducer, DocumentEventConsumer
 config/       KafkaConfiguration
 ```
 
-Upload flow: controller → service → DAO → JDBC repository → PostgreSQL. Document and outbox rows commit together; Kafka indexes the document asynchronously. See the [SQL repository](knowledge-service/src/main/java/io/devintel/knowledgeservice/repository/JdbcKnowledgeDao.java) and [database schema](knowledge-service/src/main/resources/schema.sql).
+Upload flow: controller → service → DAO → JPA repository → PostgreSQL. Document and outbox rows commit together; Kafka indexes the document asynchronously. Native JPA queries keep pgvector search and outbox locking explicit. See the [JPA repositories](knowledge-service/src/main/java/io/devintel/knowledgeservice/repository) and [entities](knowledge-service/src/main/java/io/devintel/knowledgeservice/entity) and [database schema](knowledge-service/src/main/resources/schema.sql).
 
 ## Run locally
 
