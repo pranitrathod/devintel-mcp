@@ -6,7 +6,7 @@ import { HttpClient } from '@angular/common/http';
 interface Evidence {id:number;time:string;kind:string;service:string;message:string;}
 interface Hypothesis {cause:string;signalTypes:number;evidenceIds:number[];nextCheck:string;}
 interface Investigation {timeline:Evidence[];hypotheses:Hypothesis[];observedServices:string[];deploymentIds:number[];assessment:string;}
-interface Runbook {answer:string;evidence:string;tool:string;}
+interface Runbook {citationReview:string;answer:string;evidence:string;tool:string;}
 
 @Component({selector:'incident-workspace', standalone:true, imports:[CommonModule,FormsModule],
 template: `
@@ -30,7 +30,7 @@ template: `
       <button class="secondary" [disabled]="aiBusy" (click)="askRunbook(h)">{{aiBusy?'Retrieving…':'Retrieve AI-assisted runbook'}}</button>
     </article>
     <div *ngIf="runbook as a" class="result">
-      <h3>Runbook guidance ({{selectedCause}})</h3><p class="answer">{{a.answer}}</p>
+      <h3>Runbook guidance ({{selectedCause}})</h3><p class="warn">{{a.citationReview}}</p><p class="answer">{{a.answer}}</p>
       <details><summary>MCP evidence · {{a.tool}}</summary><pre>{{a.evidence}}</pre></details>
     </div>
     <p *ngIf="aiError" class="error">{{aiError}}</p>

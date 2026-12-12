@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { IncidentWorkspace } from './incident';
 interface Doc {id:string;title:string;status:string;created_at:string;}
-interface Answer {answer:string;evidence:string;tool:string;}
+interface Answer {citationReview:string;answer:string;evidence:string;tool:string;}
 @Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace],templateUrl:'./app.html'})
 class App implements OnInit,OnDestroy {
   docs:Doc[]=[]; title=''; body=''; question='Why does HikariCP report connection timeouts?'; answer:Answer|null=null;

@@ -20,5 +20,7 @@ req=urllib.request.Request("http://localhost:8083/api/ai/cases/INC-1042/rca",dat
 response=json.load(urllib.request.urlopen(req,timeout=200))
 assert "search_documents" in response["tool"]
 assert "HikariCP" in response["evidence"] and response["answer"].strip() and response["answer"]!="No model response"
+assert response["citationReview"]
+print("Citation audit",response["citationReview"])
 print("RCA generated with retrieved evidence",len(response["answer"]))
 PY
