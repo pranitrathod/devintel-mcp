@@ -1,103 +1,276 @@
 # DevIntel 2.0
 
-[Open the incident dashboard](https://devintel-ops-pranit.onrender.com) · [Interview walkthrough](DEMO.md) · [CI](https://github.com/pranitrathod/devintel-mcp/actions)
+**Engineering and incident intelligence for Java applications**
 
-DevIntel investigates an incident from two angles. The incident workspace connects time-ordered observations to candidate causes and potential callers. The Java explorer traces a controller to the types it depends on, then walks the same graph backwards to estimate which APIs a code change could affect.
+DevIntel helps engineers understand unfamiliar Java code, trace REST APIs to database operations, investigate incidents and retrieve relevant runbooks before generating an AI-assisted root cause analysis (RCA).
 
-| Capability | Public Render deployment | Local Docker stack |
-|---|---|---|
-| Incident timeline, topology and latency | Three labeled synthetic windows | Replay plus submitted telemetry |
-| Missing-service experiment | Recomputed for each replay | Same replays |
-| Java explorer | Build-time DevIntel source | Snapshot plus on-demand public GitHub imports |
-| Report | Deterministic evidence export | Evidence export plus optional model draft |
-| Redis history, Kafka indexing, PGVector, MCP and Ollama | Disabled | Separate processes |
-| Access | Public aggregates and stateless log analysis | Trusted localhost viewer plus bearer-authorized analyst operations |
+[Public demo](https://devintel-ops-pranit.onrender.com) · [Engineering guide](docs/ENGINEERING-GUIDE.md) · [Interview walkthrough](DEMO.md) · [CI](https://github.com/pranitrathod/devintel-mcp/actions)
 
-Free hosting can sleep. The public service runs one unprivileged container. The dashboard shows actual gateway measurements and a separate synthetic replay. Visitors can analyze sanitized events. Public repository imports, persistent incident submissions and model requests are disabled. The older MCP service is independent of this deployment.
+## 1. What can I do with DevIntel?
 
-## Live request path
+Imagine an order service worked last night but is failing this morning. An engineer needs to find the relevant API and database operations, inspect evidence, identify potentially affected services and decide what to investigate next.
 
-[Live traffic](https://devintel-ops-pranit.onrender.com/#live) is the default screen. [Analyze logs](https://devintel-ops-pranit.onrender.com/#investigate) accepts up to 100 sanitized events in a JSON body of at most 32 KiB on the public service. Never submit confidential data. The application processes the message in memory and does not store it in the telemetry database.
+- **Ask DevIntel:** trace a Java method or HTTP route to candidate method calls, SQL operations and source references.
+- **Code explorer:** inspect dependencies and potential change impact using JavaParser.
+- **Incident workspace:** analyze submitted events, examine ranked hypotheses, compare earlier incidents and investigate affected callers.
+- **Live traffic:** view measured HTTP request counts, p95 latency and status codes for DevIntel's own gateway.
+- **Knowledge and AI:** upload a runbook, index it through Kafka, retrieve evidence via MCP and use Spring AI to draft an answer or RCA.
 
-1. RequestMetricsFilter times completed requests to a fixed list of gateway routes. It saves only a route label, timestamp, HTTP status and duration. Health polling and static files are excluded. A failed telemetry insert increments a dropped-samples counter.
-2. TelemetryController accepts GET /api/ai/telemetry/live?minutes=15. TelemetryServiceImpl validates the time window, groups calls by operation and derives nearest-rank p95, HTTP 4xx and 5xx counts and twelve time buckets. HealthWindowDto defines the response. ApiExceptionHandler produces structured errors.
-3. JdbcTelemetryDao uses a bounded 5,000-slot H2 table per process. This free-tier choice loses data on restart. High traffic can truncate the requested window. Database writes add request overhead. The dashboard includes its own code and case fetches. These figures describe this instance only. A successful HTTP response does not prove all downstream dependencies are healthy.
-4. CaseController delegates to CaseServiceImpl. Report generation and chat share RunbookService. KnowledgeServiceImpl owns PostgreSQL transaction boundaries and depends on KnowledgeDao. JdbcKnowledgeDao holds the SQL. Typed request, receipt, document and hit records are in KnowledgeDto. PostgreSQL indexing is independent of the H2 request monitor.
+DevIntel is an engineering prototype, not an autonomous production monitoring or remediation system.
 
-## Architecture
+## 2. Which version should I run?
+
+| Feature | Public Render demo | Full local Docker stack |
+| --- | --- | --- |
+| Angular dashboard and source analysis | Yes, built-in snapshot | Yes, plus authorized public GitHub imports |
+| Incident scenarios | Labeled synthetic replay | Replay and submitted telemetry |
+| Live DevIntel gateway request statistics | Yes | Yes |
+| Stateless analysis of sanitized logs | Yes | Yes |
+| Redis history and idempotent case submissions | No | Yes |
+| Kafka, PostgreSQL and pgvector | No | Yes |
+| MCP tools, Spring AI and Ollama | No | Yes |
+| AI-generated RCA and runbook indexing | No | Yes |
+| Continuous external service monitoring | No | No |
+
+**For the complete backend experience, run locally.** The public deployment uses a smaller read-only replay profile with stateless analysis and real gateway metrics. Free hosting can sleep. The fictional orders/checkout/catalog metrics are not live production measurements.
+
+## 3. Architecture
 
 ```mermaid
 flowchart TD
-  A[Angular] --> G[Spring Boot gateway]
-  G --> C[JavaParser and type graph]
-  C --> R[GitHub archive]
-  G --> E[Window detector]
-  E --> S[(Redis)]
-  G --> M[MCP server]
-  M --> K[Knowledge service]
-  A --> K
-  K --> P[(PostgreSQL and pgvector)]
-  K --> Q[Kafka]
-  Q --> W[Document worker]
-  W --> P
-  W --> O[Ollama]
-  K --> O
-  G --> O
+    UI[Angular dashboard] --> G[AI gateway :8083]
+    UI --> K[Knowledge service :8081]
+    G --> J[JavaParser and type graph]
+    J --> GH[Public GitHub source archive]
+    G --> I[Incident correlation]
+    I --> R[(Redis)]
+    G --> H[(H2 gateway samples)]
+    G -->|MCP Streamable HTTP| M[MCP server :8082]
+    M -->|REST search| K
+    K -->|Document and outbox transaction| P[(PostgreSQL + pgvector)]
+    K -->|Publish UUID| Q[Kafka]
+    Q --> W[Knowledge indexing worker]
+    W -->|Chunks and vectors| P
+    W -->|Embeddings| O[Ollama]
+    K -->|Query embeddings| O
+    G -->|Chat generation| O
 ```
 
-### Data and failure boundaries
+Three Java 21/Spring Boot services:
 
-- **Detection.** Submit one correlated window of 1–100 sanitized events spanning at most 30 minutes. A p95 sample at or above 1,000 ms or signature hits from two distinct signal types on one service within five minutes trigger an alert. A deployment alone cannot trigger one. Mixed signals can have unrelated causes. Submit a separate batch per trace group or incident. This service does not continuously collect logs or join spans across batches.
-- **Ranking.** Rank by distinct evidence kinds, count, earliest matching event, then name. Evidence IDs retain input position even after sorting by time. A signature can match benign text. Verify the numbers before acting. The chart plots supplied p95 samples in sample order. Use one latency series per window.
-- **Impact.** Follow caller → target links in reverse from triggering services until no more callers are reachable. Cycles terminate because each service is added once. Three exposed services produce SEV 1, fewer produce SEV 2. This is a demo policy. Historical retrieval ranks strictly earlier windows by shared cause labels. Synthetic and submitted histories stay separate. The topology comes from declared links. It is independent of the Java type graph.
-- **Replay.** At startup, remove all signals from one observed service at a time, keep edges fixed, then rerun detection and ranking. These comparisons expose monitoring blind spots. They do not establish causality.
-- **Idempotency.** One Redis Lua script writes the evaluated case and updates a 30-key recent list atomically. Same UUID and evaluated content replay safely for 24 hours. Conflicting reuse returns 409. The list can evict a case before its key expires. Redis is single-node and ephemeral history is unsuitable for compliance. A deployment that changes evaluation can change the compared payload.
-- **Source ingestion.** A token-authorized analyst supplies owner/repository. The gateway fetches the default HEAD archive from a fixed GitHub host without following redirects. It parses in memory and never runs build scripts. Limits include 5 MB compressed, 16 MB expanded, 4,000 entries, 1 MB per entry, 150 Java files and 150 KB per source. The response lives in browser memory. The built-in snapshot uses Maven resources. JavaParser extracts top-level declarations, Spring mapping literals, method names, scoped calls, and unique local type references. Duplicate names, dynamic routes, indirect dispatch, reflection and dependency injection can hide edges. Calls are candidates in source order. Change impact is transitive by type and can overestimate affected endpoints.
-- **Indexing.** Document and outbox inserts commit together. A scheduled publisher locks pending rows, sends document IDs and records broker acknowledgement. A crash after publish can redeliver. The worker locks the document and skips non-pending IDs. It indexes overlapping chunks using 768-dimensional nomic embeddings and HNSW cosine search. Model calls hold a row lock. Scale by staging embeddings before a short commit. After two retries of retryable failures, a database transaction records the Kafka topic, partition, offset, payload and exception class in ingestion_dead_letters and marks a valid pending document FAILED. Review the failure before resubmitting the document. No automatic recovery actions run.
-- **Generation.** The gateway discovers search_documents over MCP Streamable HTTP, explicitly retrieves chunks and sends them with the request to Spring AI's Ollama chat model. The RCA prompt includes a bounded event excerpt, potential impact and earlier matching IDs. The UI shows the retrieved material alongside the draft. Empty retrieval blocks generation. The server flags missing or unknown bracketed document and chunk IDs. Matching identifiers cannot establish factual support, completeness or event accuracy. Review every generated recommendation against the original runbook. The rules view remains independent of model generation.
-- **Operations.** Spring Boot Actuator exposes health. Micrometer records incident.ingest.requests by severity. To send OpenTelemetry traces, set TRACING_ENABLED=true and OTLP_ENDPOINT to a reachable OTLP HTTP traces endpoint before starting Compose. No collector or tracing backend is provisioned.
+| Module | Responsibility |
+| --- | --- |
+| ai-gateway | REST orchestration, Java analysis, incident detection, Redis case storage, gateway metrics and AI answers |
+| knowledge-service | Document lifecycle, SQL persistence, outbox publishing, Kafka consumption, embeddings and vector retrieval |
+| mcp-server | Exposes knowledge retrieval tools over MCP Streamable HTTP |
+| dashboard | Angular user interface |
 
-## Run locally
+The indexing worker runs inside the knowledge service; it is not a fourth Java microservice.
 
-Use Docker Compose v2. The model override runs Ollama on an internal network. Run these commands from a Bash shell. Keep the generated token in this shell and paste it into the local dashboard's analyst field when needed.
+## 4. Start locally on Windows
 
-```sh
+Prerequisites: Git, Docker Desktop running Linux containers, sufficient disk space and memory, and internet access to download images and models. A 16 GB machine can be tight with all containers and an IDE running. The default model container is not configured for GPU passthrough.
+
+Clone the feature branch (DevIntel 2.0 is currently maintained in PR #2, not main):
+
+```powershell
+git clone -b feature/incident-intelligence https://github.com/pranitrathod/devintel-mcp.git
+cd devintel-mcp
+```
+
+If you already cloned the repository, fetch the branch and switch to it without overwriting uncommitted changes.
+
+In PowerShell, create a local analyst token. Keep it private and use the same terminal for subsequent commands.
+
+```powershell
+$env:DEVINTEL_TOKEN = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+docker compose -f compose.yaml -f compose.models.yaml up -d ollama
+docker compose -f compose.yaml -f compose.models.yaml exec ollama ollama pull nomic-embed-text
+docker compose -f compose.yaml -f compose.models.yaml exec ollama ollama pull qwen2.5:3b
+docker compose -f compose.yaml -f compose.models.yaml up -d --build
+docker compose -f compose.yaml -f compose.models.yaml ps
+```
+
+On Git Bash or Linux/macOS, use the same Docker commands but generate the token with:
+
+```bash
 export DEVINTEL_TOKEN="$(openssl rand -hex 32)"
-export COMPOSE_FILE=compose.yaml:compose.models.yaml
-docker compose up -d ollama
-docker compose exec ollama ollama pull nomic-embed-text
-docker compose exec ollama ollama pull qwen2.5:3b
-docker compose up -d --build
 ```
 
-Open [localhost:4200](http://localhost:4200). Under Knowledge, upload [the example runbook](examples/hikari-runbook.txt), wait for READY, then open INC-1042 → View report → Generate AI RCA. For an existing host Ollama installation omit the model override and ensure the containers can reach the host. For MCP Inspector use Streamable HTTP at http://localhost:8082/mcp and list tools.
+If using a host Ollama installation instead of the container, follow the [engineering guide](docs/ENGINEERING-GUIDE.md); do not start both unintentionally.
 
-**Trust boundary.** Use only sanitized data on a trusted machine. Compose binds published ports to loopback. Viewer access permits browsing, ad hoc analysis, local chat and the existing knowledge workspace. The analyst bearer capability gates case submission, GitHub import and RCA generation. Tokens shorter than 24 characters disable analyst writes. This is a small shared-role implementation. There is no per-user identity, tenant isolation or single sign-on. The internal MCP and knowledge endpoints trust the local network. Do not expose Compose publicly. Replace local database defaults, add identity-aware authorization across services, request limits, auditing, retention and redaction before production use.
+| Component | Address |
+| --- | --- |
+| Dashboard | http://localhost:4200 |
+| Knowledge API | http://localhost:8081 |
+| MCP server | http://localhost:8082/mcp |
+| AI gateway | http://localhost:8083 |
+| Gateway health | http://localhost:8083/actuator/health |
 
-### Exercise the APIs
+Paste the token into the local dashboard analyst field for protected actions. In PowerShell, use the following to view it locally if needed; do not share it.
 
-```sh
-base=http://localhost:8083/api/ai
-key=$(python3 -c 'import uuid;print(uuid.uuid4())')
-curl -fsS "$base/cases" -H "Authorization: Bearer $DEVINTEL_TOKEN" \
-  -H "Idempotency-Key: $key" -H 'Content-Type: application/json' --data @examples/events.json
-curl -fsS "$base/code?repo=pranitrathod/devintel-mcp" -X POST -H "Authorization: Bearer $DEVINTEL_TOKEN"
+```powershell
+$env:DEVINTEL_TOKEN
 ```
 
-Reload the dashboard to see submitted cases. The sample file uses fabricated inputs. Submitted data is labeled by ingestion channel. The original stateless POST /api/ai/incidents/investigate endpoint is available in the full profile.
+## 5. Your first end-to-end demo
 
-### Reproduce the checks
+1. Open the dashboard and navigate to Knowledge.
+2. Upload the sample [HikariCP runbook](examples/hikari-runbook.txt).
+3. Observe its status change from PENDING to READY as Kafka indexing completes.
+4. Ask a question about HikariCP timeouts in the knowledge chat.
+5. Open INC-1042, choose View report and generate an AI RCA with the analyst token.
+6. Compare the generated recommendations against the retrieved runbook chunks.
+7. Open Ask DevIntel and compare GET and POST on /api/knowledge/documents. Follow the source references to the DAO.
 
-- Java 21 and Maven 3.9 — run `mvn verify`. Set TEST_REDIS_PORT to a disposable local Redis port to include the concurrent retry integration test.
-- Node 22 — run `cd dashboard && npm ci && npm test && npm run build`.
-- Full integration — run `bash scripts/stack-check.sh` in a fresh Compose project. It pulls real Ollama models, defaults to a smaller Qwen model for CI, ingests a runbook, polls indexing, checks vector retrieval, exercises MCP chat and requests an RCA. Model output varies. Run `docker compose -f compose.yaml -f compose.models.yaml down` when finished.
-- Public profile — run `docker build -f Dockerfile.demo -t devintel-demo .` then `docker run --rm -p 127.0.0.1:8080:8080 devintel-demo`. Install Python Playwright and Chromium and run `python scripts/browser-check.py`. Set DEVINTEL_URL for a remote deployment.
+If indexing fails or the model is unavailable, examine service logs before retrying. An AI draft is not a verified root cause.
 
-## Ask DevIntel and service health
+## 6. Backend code: where should I start?
 
-[Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask) accepts a class, method or HTTP verb and path. Try “Which tables does POST /api/knowledge/documents write to?” and compare it with GET on the same path. KnowledgeController calls KnowledgeServiceImpl.submit through KnowledgeService. The transaction invokes JdbcKnowledgeDao.insertDocument and enqueue to write documents and ingestion_outbox. The Kafka worker indexes chunks later, outside that synchronous path.
+Read the layers in this order:
 
-- The public client ranks method facts from JavaParser and follows unique local type and method names through injected fields. It shows clickable declarations, a data-access summary and source line references. Raw query strings stay out of the response. Ask about the deployed snapshot, or import a public repository through Code explorer on the analyst stack.
-- The extractor recognizes literal JDBC statements, simple Spring Data queries and explicit entity mappings. It identifies procedure calls, without inspecting database-side procedure bodies. SQL token matching can miss nested or dynamically constructed statements. Inherited repository methods show a JPA candidate. Ambiguous names, overloaded methods and indirect calls require manual verification. Links target the branch or imported HEAD, which may move after indexing.
-- The analyst-only Explain with AI action uses the local Ollama embedding model to rerank up to 12 graph matches by cosine similarity and supplies up to six to the chat model. This is a transient search over code metadata. The separate runbook index still uses pgvector. Generated explanations need review against source.
-- [Service health](https://devintel-ops-pranit.onrender.com/#health) compares synthetic IST samples from 10 PM on December 11 through 9:14 AM on December 12. Use the service cards and timeline to compare traffic, errors, latency and pool pressure. Thresholds are evaluated in the browser. The gateway status link checks the deployed Spring health endpoint when the view opens. It does not measure any of the fictional services.
+```text
+REST Controller
+    -> Request DTO
+    -> Service interface
+    -> ServiceImpl (validation, business logic, transactions)
+    -> DAO interface
+    -> JDBC DAO implementation
+    -> Database
+    -> Response DTO
+```
+
+This is the design used by the knowledge and telemetry modules, not a claim that every gateway endpoint already follows the same package structure.
+
+| Layer | Actual source |
+| --- | --- |
+| REST API | [KnowledgeController](knowledge-service/src/main/java/io/devintel/knowledgeservice/KnowledgeController.java) |
+| DTO | [KnowledgeDto](knowledge-service/src/main/java/io/devintel/knowledgeservice/dto/KnowledgeDto.java) |
+| Service | [KnowledgeService](knowledge-service/src/main/java/io/devintel/knowledgeservice/KnowledgeService.java) |
+| Service implementation | [KnowledgeServiceImpl](knowledge-service/src/main/java/io/devintel/knowledgeservice/KnowledgeServiceImpl.java) |
+| DAO | [KnowledgeDao](knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/KnowledgeDao.java) |
+| SQL implementation | [JdbcKnowledgeDao](knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/JdbcKnowledgeDao.java) |
+| Exception handling | [KnowledgeExceptionHandler](knowledge-service/src/main/java/io/devintel/knowledgeservice/KnowledgeExceptionHandler.java), [ApiExceptionHandler](ai-gateway/src/main/java/io/devintel/aigateway/ApiExceptionHandler.java) |
+| Kafka | [IngestionEvents](knowledge-service/src/main/java/io/devintel/knowledgeservice/IngestionEvents.java) |
+| MCP and RAG | [MCP module](mcp-server), [RunbookService](ai-gateway/src/main/java/io/devintel/aigateway/RunbookService.java) |
+| Live monitoring | [Telemetry package](ai-gateway/src/main/java/io/devintel/aigateway/telemetry) |
+
+## 7. REST APIs
+
+| Method and route | Service | Purpose |
+| --- | --- | --- |
+| POST /api/knowledge/documents | Knowledge | Upload document; returns HTTP 202 and a PENDING receipt |
+| GET /api/knowledge/documents | Knowledge | List document metadata |
+| POST /api/knowledge/search | Knowledge | Vector similarity search |
+| GET /api/ai/telemetry/live?minutes=15 | Gateway | Measured gateway traffic |
+| POST /api/ai/incidents/investigate | Gateway | Stateless log investigation |
+| GET /api/ai/cases | Gateway | Case feed |
+| POST /api/ai/cases | Gateway | Submit a case (analyst token and UUID Idempotency-Key) |
+| POST /api/ai/cases/{id}/rca | Gateway | Generate RCA (analyst token, local profile) |
+| GET /api/ai/code | Gateway | Built-in Java graph |
+| POST /api/ai/code?repo=owner/repository | Gateway | Authorized public repository import |
+| POST /api/ai/chat | Gateway | MCP-backed knowledge chat, local profile |
+
+Try real requests from PowerShell:
+
+```powershell
+Invoke-RestMethod -Uri http://localhost:8081/api/knowledge/documents -Method Post -ContentType "application/json" -Body (@{title="Pool runbook"; text="Check HikariCP active connections, query duration and pending threads."} | ConvertTo-Json)
+Invoke-RestMethod -Uri http://localhost:8081/api/knowledge/documents
+Invoke-RestMethod -Uri "http://localhost:8083/api/ai/telemetry/live?minutes=15"
+```
+
+Expected error handling includes 400 for invalid input, 409 for idempotency conflicts, 422 for missing retrieval evidence, and 503 for unavailable dependencies where mapped. Spring ProblemDetail is used by centralized advice. Not every unexpected failure has a custom domain exception yet.
+
+## 8. Database tables and how to see them
+
+| Table | Storage | Purpose |
+| --- | --- | --- |
+| documents | PostgreSQL | Runbook content, status and timestamps |
+| ingestion_outbox | PostgreSQL | Pending/published Kafka document events |
+| chunks | PostgreSQL/pgvector | Text chunks and 768-dimensional embeddings |
+| ingestion_dead_letters | PostgreSQL | Failed Kafka records by topic, partition and offset |
+| gateway_samples | H2 | Bounded per-instance HTTP request measurements |
+
+Actual DDL: [PostgreSQL schema](knowledge-service/src/main/resources/schema.sql) and [H2 schema](ai-gateway/src/main/resources/schema.sql).
+
+```powershell
+docker compose -f compose.yaml -f compose.models.yaml exec postgres psql -U devintel -d devintel
+```
+
+Inside psql:
+
+```sql
+\dt
+SELECT id, title, status FROM documents;
+SELECT document_id, published_at FROM ingestion_outbox;
+SELECT document_id, ordinal, vector_dims(embedding) FROM chunks;
+SELECT topic, partition_id, offset_id, failure FROM ingestion_dead_letters;
+\q
+```
+
+Redis is separate from these tables. Inspect it locally with:
+
+```powershell
+docker compose -f compose.yaml -f compose.models.yaml exec redis redis-cli INFO keyspace
+```
+
+## 9. See actual Kafka messages
+
+Document upload inserts both the document and outbox row in the same database transaction. A scheduled publisher sends the document UUID to Kafka; the worker consumes it, generates embeddings and updates document status.
+
+```powershell
+docker compose -f compose.yaml -f compose.models.yaml exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+docker compose -f compose.yaml -f compose.models.yaml exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic devintel.documents.requested.v1 --from-beginning --property print.key=true
+```
+
+Upload a document in another terminal or the dashboard to see its event. Stop the console consumer with Ctrl+C.
+
+Topic: devintel.documents.requested.v1; group: knowledge-ingestion-v1. Delivery is at-least-once, not exactly-once. Document row locking, status checks and unique chunk keys protect repeat processing. Retryable failures get two retries before database dead-letter recovery. The producer transaction now rolls back on checked publication failures; broker-acknowledged messages can still be redelivered.
+
+## 10. MCP and Spring AI
+
+MCP is how the gateway discovers and calls knowledge tools. RAG is the process of retrieving relevant evidence before generating an answer.
+
+```text
+Question -> AI gateway -> MCP search_documents
+         -> Knowledge REST API -> query embedding -> pgvector
+         -> retrieved runbook chunks -> Spring AI / Ollama
+         -> draft answer with evidence for review
+```
+
+With Node.js installed, launch the MCP Inspector:
+
+```powershell
+npx @modelcontextprotocol/inspector
+```
+
+Select Streamable HTTP, enter http://localhost:8082/mcp, connect, list tools and call search_documents with a query about the runbook you indexed. This exercises the real MCP server, not a mocked response.
+
+## 11. Tests, logs and shutdown
+
+Java 21 and Maven 3.9 are needed for host-side Maven tests; Docker builds can use container tooling.
+
+```powershell
+mvn verify
+docker compose -f compose.yaml -f compose.models.yaml logs --tail=100 knowledge-service ai-gateway mcp-server
+docker compose -f compose.yaml -f compose.models.yaml down
+```
+
+The last command preserves named volumes. Do not add -v unless you intentionally want to remove stored database and model data.
+
+For frontend verification use Node 22, then run npm ci, npm test and npm run build inside dashboard. For full integration use scripts/stack-check.sh in Bash. The [engineering guide](docs/ENGINEERING-GUIDE.md) includes operational detail and limitations.
+
+A previous [CI run](https://github.com/pranitrathod/devintel-mcp/actions/runs/48952675312) is documented as passing backend, frontend and Docker model checks for an earlier revision. The new validation and Kafka changes require a fresh CI run. No new build or deployment is claimed here.
+
+## 12. Current engineering boundaries
+
+- No continuous external telemetry collector, automatic remediation or production SSO.
+- Real live metrics describe the DevIntel gateway only; service replay data is synthetic.
+- Java source analysis is heuristic, not a full compiler or runtime tracing engine.
+- AI output and citation identifiers require human review; a matching ID is not proof of factual support.
+- Redis case history and H2 measurements have bounded retention and are not durable incident audit storage.
+- Local services use trusted-loopback access and a shared analyst token, not multi-tenant identity. Never expose this Compose configuration directly to the internet or submit confidential logs to the public demo.
+
+The next engineering milestone is instrumented sample microservices with real telemetry ingestion, durable incident storage and stronger authentication.
+
+Developed by Pranit Rathod.
