@@ -52,3 +52,11 @@ CI definitions and unit/smoke test source are included. Full dependency resoluti
 Build with CI, fix integration failures, add authentication and tool tracing, evaluate retrieval, add PDF ingestion, lock npm dependencies, then deploy. Do not claim implemented or benchmarked features before verifying them.
 
 References: [Spring AI 1.1 MCP server](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-server-boot-starter-docs.html), [MCP client](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-client-boot-starter-docs.html).
+
+## Incident Intelligence (iteration 2)
+
+The dashboard now accepts up to 100 manually supplied, sanitized telemetry events. Load the labeled synthetic incident to try a database pool pressure scenario. The gateway's `POST /api/ai/incidents/investigate` accepts `{"events":[{"time":"2026-12-12T09:03:00Z","kind":"LOG","service":"orders","message":"HikariPool connection is not available"}]}`.
+
+The Java analyzer sorts the timeline, preserves evidence IDs, and ranks predefined hypotheses by distinct matching signal types then event count. This is deterministic signature matching, not ML, calibrated confidence, or causal inference. Observed services are not a verified dependency graph. The optional AI runbook button calls the existing MCP-backed chat API with a hypothesis label, not raw incident logs. Import the example runbook before using this feature. No automatic remediation occurs. Incident events are processed in memory and are not persisted by this feature. Use synthetic or sanitized inputs only.
+
+JUnit tests cover ranking, evidence ordering, input validation and deployment-only cases. Live collectors, incident persistence, RBAC, alert deduplication, OpenTelemetry trace correlation, and verified code-to-incident linkage remain future work. Local development only until authentication and deployment readiness are established.
