@@ -1,9 +1,14 @@
-package io.devintel.knowledgeservice.dao;
+package io.devintel.knowledgeservice.repository;
+
+import io.devintel.knowledgeservice.dao.KnowledgeDao;
+import io.devintel.knowledgeservice.exception.DocumentNotFoundException;
+import org.springframework.dao.EmptyResultDataAccessException;
 
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import io.devintel.knowledgeservice.dto.KnowledgeDto.*;
+import io.devintel.knowledgeservice.dto.DocumentResponse;
+import io.devintel.knowledgeservice.dto.SearchHitResponse;
 
 @Repository
 public class JdbcKnowledgeDao implements KnowledgeDao {
@@ -13,30 +18,37 @@ public class JdbcKnowledgeDao implements KnowledgeDao {
         this.db = db;
     }
 
+    // documents: source text and ingestion status.
     @Override
     public void insertDocument(UUID id, String title, String body) {
         db.update("INSERT INTO documents(id,title,body) VALUES (?,?,?)", id, title, body);
     }
 
+    // ingestion_outbox: a pending Kafka event in the same transaction.
     @Override
     public void enqueue(UUID id) {
         db.update("INSERT INTO ingestion_outbox(document_id) VALUES (?)", id);
     }
 
     @Override
-    public List<Document> documents() {
+    public List<DocumentResponse> documents() {
         return db.query("""
             SELECT id, title, status, created_at FROM documents ORDER BY created_at DESC LIMIT 200
-            """, (rs, n) -> new Document(rs.getObject(1, UUID.class), rs.getString(2),
+            """, (rs, n) -> new DocumentResponse(rs.getObject(1, UUID.class), rs.getString(2),
                 rs.getString(3), rs.getTimestamp(4).toInstant()));
     }
 
     @Override
     public LockedDocument lock(UUID id) {
-        return db.queryForObject("SELECT body, status FROM documents WHERE id=? FOR UPDATE",
-            (rs, n) -> new LockedDocument(rs.getString(1), rs.getString(2)), id);
+        try {
+            return db.queryForObject("SELECT body, status FROM documents WHERE id=? FOR UPDATE",
+                (rs, n) -> new LockedDocument(rs.getString(1), rs.getString(2)), id);
+        } catch (EmptyResultDataAccessException exception) {
+            throw new DocumentNotFoundException(id);
+        }
     }
 
+    // chunks: one vector per document and chunk ordinal.
     @Override
     public void insertChunk(UUID id, int ordinal, String text, float[] embedding) {
         db.update("""
@@ -51,13 +63,13 @@ public class JdbcKnowledgeDao implements KnowledgeDao {
     }
 
     @Override
-    public List<Hit> nearest(float[] embedding, int limit) {
+    public List<SearchHitResponse> nearest(float[] embedding, int limit) {
         String value = vector(embedding);
         return db.query("""
             SELECT c.document_id,c.ordinal,d.title,c.body,1-(c.embedding <=> CAST(? AS vector)) AS similarity
             FROM chunks c JOIN documents d ON d.id=c.document_id WHERE d.status='READY'
             ORDER BY c.embedding <=> CAST(? AS vector) LIMIT ?
-            """, (rs, n) -> new Hit(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3),
+            """, (rs, n) -> new SearchHitResponse(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3),
                 rs.getString(4), rs.getDouble(5)), value, value, limit);
     }
 
@@ -73,6 +85,7 @@ public class JdbcKnowledgeDao implements KnowledgeDao {
         db.update("UPDATE ingestion_outbox SET published_at=now() WHERE document_id=?", id);
     }
 
+    // ingestion_dead_letters: failed Kafka records, keyed by topic/partition/offset.
     @Override
     public void deadLetter(String topic, int partition, long offset, String payload, String failure) {
         db.update("""

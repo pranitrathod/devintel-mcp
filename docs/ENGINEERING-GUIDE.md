@@ -2,6 +2,10 @@
 
 This guide is for a Java developer who wants to understand the source, run the system, and explain its trade-offs in an interview. Start with the [README](../README.md) for installation.
 
+## Package layout (current)
+
+The knowledge service now has controller, dto, service/impl, dao, repository, exception, kafka and config packages. The JDBC repository implements KnowledgeDao; no JPA entity is needed for this SQL-first implementation. Kafka producer and consumer are separate classes. REST JSON and topic names are unchanged.
+
 ## 1. What problem are we solving?
 
 An engineer receives an alert: checkout is slow. Before fixing it, they need to understand the Java API, find its database operations, inspect logs and latency, and consult a trusted runbook. DevIntel connects these investigations. It does not automatically repair production.
@@ -43,12 +47,12 @@ The source uses Java records for several DTOs. Some incident/chat endpoints stil
 
 | Concern | Read this code |
 | --- | --- |
-| Knowledge HTTP API | [KnowledgeController](../knowledge-service/src/main/java/io/devintel/knowledgeservice/KnowledgeController.java) |
-| Typed request and response records | [KnowledgeDto](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dto/KnowledgeDto.java) |
-| Business interface and transactions | [KnowledgeService](../knowledge-service/src/main/java/io/devintel/knowledgeservice/KnowledgeService.java), [KnowledgeServiceImpl](../knowledge-service/src/main/java/io/devintel/knowledgeservice/KnowledgeServiceImpl.java) |
-| SQL and persistence | [KnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/KnowledgeDao.java), [JdbcKnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/JdbcKnowledgeDao.java) |
-| Producer, consumer, retry | [IngestionEvents](../knowledge-service/src/main/java/io/devintel/knowledgeservice/IngestionEvents.java) |
-| HTTP error handling | [KnowledgeExceptionHandler](../knowledge-service/src/main/java/io/devintel/knowledgeservice/KnowledgeExceptionHandler.java), [ApiExceptionHandler](../ai-gateway/src/main/java/io/devintel/aigateway/ApiExceptionHandler.java) |
+| Knowledge HTTP API | [KnowledgeController](../knowledge-service/src/main/java/io/devintel/knowledgeservice/controller/KnowledgeController.java) |
+| Typed request and response records | [request/response DTOs](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dto) |
+| Business interface and transactions | [KnowledgeService](../knowledge-service/src/main/java/io/devintel/knowledgeservice/service/KnowledgeService.java), [KnowledgeServiceImpl](../knowledge-service/src/main/java/io/devintel/knowledgeservice/service/impl/KnowledgeServiceImpl.java) |
+| SQL and persistence | [KnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/KnowledgeDao.java), [JdbcKnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/repository/JdbcKnowledgeDao.java) |
+| Producer, consumer, retry | [Kafka producer and consumer](../knowledge-service/src/main/java/io/devintel/knowledgeservice/kafka) |
+| HTTP error handling | [GlobalExceptionHandler](../knowledge-service/src/main/java/io/devintel/knowledgeservice/exception/GlobalExceptionHandler.java), [ApiExceptionHandler](../ai-gateway/src/main/java/io/devintel/aigateway/ApiExceptionHandler.java) |
 | Live monitoring | [Telemetry package](../ai-gateway/src/main/java/io/devintel/aigateway/telemetry) |
 | Incident rules and impact | [IncidentAnalyzer](../ai-gateway/src/main/java/io/devintel/aigateway/IncidentAnalyzer.java), [Correlation](../ai-gateway/src/main/java/io/devintel/aigateway/Correlation.java) |
 | Incident history and reports | [CaseServiceImpl](../ai-gateway/src/main/java/io/devintel/aigateway/CaseServiceImpl.java), [CaseStore](../ai-gateway/src/main/java/io/devintel/aigateway/CaseStore.java) |
@@ -175,7 +179,7 @@ Free hosting can sleep. The public service runs one unprivileged container. The 
 1. RequestMetricsFilter times completed requests to a fixed list of gateway routes. It saves only a route label, timestamp, HTTP status and duration. Health polling and static files are excluded. A failed telemetry insert increments a dropped-samples counter.
 2. TelemetryController accepts GET /api/ai/telemetry/live?minutes=15. TelemetryServiceImpl validates the time window, groups calls by operation and derives nearest-rank p95, HTTP 4xx and 5xx counts and twelve time buckets. HealthWindowDto defines the response. ApiExceptionHandler produces structured errors.
 3. JdbcTelemetryDao uses a bounded 5,000-slot H2 table per process. This free-tier choice loses data on restart. High traffic can truncate the requested window. Database writes add request overhead. The dashboard includes its own code and case fetches. These figures describe this instance only. A successful HTTP response does not prove all downstream dependencies are healthy.
-4. CaseController delegates to CaseServiceImpl. Report generation and chat share RunbookService. KnowledgeServiceImpl owns PostgreSQL transaction boundaries and depends on KnowledgeDao. JdbcKnowledgeDao holds the SQL. Typed request, receipt, document and hit records are in KnowledgeDto. PostgreSQL indexing is independent of the H2 request monitor.
+4. CaseController delegates to CaseServiceImpl. Report generation and chat share RunbookService. KnowledgeServiceImpl owns PostgreSQL transaction boundaries and depends on KnowledgeDao. JdbcKnowledgeDao holds the SQL. Typed request, receipt, document and hit records are in request/response DTOs. PostgreSQL indexing is independent of the H2 request monitor.
 
 ## Architecture
 
