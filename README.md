@@ -71,7 +71,7 @@ The indexing worker runs inside the knowledge service; it is not a fourth Java m
 
 Prerequisites: Git, Docker Desktop running Linux containers, sufficient disk space and memory, and internet access to download images and models. A 16 GB machine can be tight with all containers and an IDE running. The default model container is not configured for GPU passthrough.
 
-Clone the feature branch (DevIntel 2.0 is currently maintained in PR #2, not main):
+Clone the feature branch to get the latest developer documentation and code changes (the earlier DevIntel 2.0 revision was reviewed in PR #2):
 
 ```powershell
 git clone -b feature/incident-intelligence https://github.com/pranitrathod/devintel-mcp.git
