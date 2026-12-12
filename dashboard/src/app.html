@@ -1,6 +1,126 @@
-<header><div class="brand"><span class="logo">D</span><div><strong>devintel<span class="accent">.</span></strong><small>ENGINEERING INTELLIGENCE</small></div></div><span class="tag">LOCAL DEVELOPMENT</span></header>
-<main><div class="eyebrow">KNOWLEDGE WORKSPACE / 01</div><h1>Make engineering<br>knowledge <span class="accent">actionable.</span></h1><p class="intro">Semantic retrieval and grounded answers through your own Model Context Protocol server.</p>
+<div class="shell" [class.light]="light">
+<aside>
+  <div class="brand"><svg viewBox="0 0 32 32"><path d="M4 6h12a10 10 0 1 1 0 20H4l6-10z" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="17" cy="16" r="3"/></svg> DevIntel <small>2.0</small></div>
+  <nav>
+    <button [class.active]="page==='Incidents'" (click)="page='Incidents'"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Incidents</button>
+    <button [class.active]="page==='Code explorer'" (click)="page='Code explorer'"><svg viewBox="0 0 24 24"><path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></svg>Code explorer</button>
+    @if(!demo){<button (click)="page='Knowledge'" [class.active]="page==='Knowledge'">Knowledge</button><button (click)="page='Investigate'" [class.active]="page==='Investigate'">Investigate</button>}
+  </nav>
+  <div class="recent"><small>RECENT INCIDENTS</small>
+    @for(v of views;track v.incident.id){
+      <button (click)="select(v.incident.id);page='Incidents'" [class.chosen]="current.id===v.incident.id">
+        <span><i [class.ok]="!v.incident.triggers.length"></i>{{v.incident.id.slice(0,12)}}</span>
+        <em>{{v.incident.investigation.hypotheses.at(0)?.cause||'Telemetry window'}}</em>
+      </button>
+    }
+  </div>
+  <div class="owner"><b>PR</b><div>Pranit Rathod<em>Developer</em></div></div>
+</aside>
+<div class="body">
+<header><span>Workspace <span class="slash">/</span> <strong>{{page}}</strong></span><div class="tools">
+  @if(!demo){<input type="password" placeholder="Analyst token" aria-label="Analyst token" [(ngModel)]="token">}
+  <a href="https://github.com/pranitrathod/devintel-mcp/pull/2" target="_blank" rel="noopener">GitHub ↗</a>
+  <button class="theme" (click)="light=!light" aria-label="Toggle theme">{{light?'☾':'☼'}}</button></div>
+</header>
+<main>
+@if(loadError){<p class="error">{{loadError}} <button (click)="reload()">Retry</button></p>}
+@if(loading){<p>Loading incident telemetry…</p>}
+@if(page==='Incidents'&&current){
+<div class="heading">
+  <div><div class="meta"><span class="severity" [class.normal]="!current.triggers.length">{{current.severity}}</span>{{current.id}} <span>·</span> {{current.synthetic?'Synthetic telemetry':'Submitted telemetry'}} </div>
+  <h1>{{titleText}}</h1>
+  <div class="sub">{{current.investigation.timeline[0].time | date:'MMM d, y · HH:mm:ss':'UTC'}} – {{current.investigation.timeline.at(-1)?.time | date:'HH:mm:ss':'UTC'}} UTC</div></div>
+  <div class="tools"><select aria-label="Choose incident" [ngModel]="current.id" (ngModelChange)="select($event)">@for(v of views;track v.incident.id){<option [value]="v.incident.id">{{v.incident.id.slice(0,12)}}</option>}</select>
+  <button class="primary" (click)="report=true">View report ↗</button></div>
+</div>
+<div class="grid">
+<section class="topology">
+  <div class="row"><h2>Service topology</h2><span class="muted">{{current.exposed.length}} potentially affected</span></div>
+  <div class="canvas">
+  <svg [attr.viewBox]="'0 0 '+map.width+' '+map.height" [style.min-width.px]="map.width*.75" [style.min-height.px]="map.height*.76">
+    @for(edge of map.edges;track $index){<path [attr.d]="edge.d" [class.hot]="edge.hot"/>}
+    @for(node of map.nodes;track node.name){
+      <g role="button" tabindex="0" [attr.aria-label]="node.name" [attr.transform]="'translate('+node.x+','+node.y+')'" [class.risk]="current.exposed.includes(node.name)" [class.picked]="node.name===selected"
+         (click)="selected=selected===node.name?'':node.name;focus=[]" (keydown.enter)="selected=node.name;focus=[]">
+        <title>{{node.name}} · Filter timeline</title>
+        <rect x="-70" y="-23" width="140" height="46" rx="10"/>
+        <circle cx="-51" cy="0" r="5"/>
+        <text x="8" y="5" text-anchor="middle">{{node.name.slice(0,12)}}</text>
+      </g>
+    }
+  </svg></div>
+  <div class="legend"><span><i></i>At risk</span><span><i class="ok"></i>No trigger</span><span>{{selected||'Select a service to filter'}}</span></div>
+</section>
+<section class="chart"><div class="row"><h2>p95 latency</h2><span class="muted">{{point<0?'Peak':(current.latency[point].time|date:'HH:mm:ss':'UTC')}}</span></div>
+@if(current.latency.length){
+  <div class="number">{{point<0?peak:current.latency[point].millis | number}} <span>ms</span></div>
+  <svg viewBox="0 -8 400 136" preserveAspectRatio="none" (mouseleave)="point=-1" (mousemove)="point=Math.max(0,Math.min(current.latency.length-1,Math.round($event.offsetX/$any($event.currentTarget).clientWidth*(current.latency.length-1))))">
+    <defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#9f83ff" stop-opacity=".5"/><stop offset="100%" stop-color="#9f83ff" stop-opacity="0"/></linearGradient></defs>
+    @for(n of [0,30,60,90,120];track n){<path [attr.d]="'M0 '+n+' H400'" class="gridline"/>}
+    <path [attr.d]="'M0 '+y(1000)+' H400'" class="threshold"/>
+    <polygon [attr.points]="'0,120 '+line+' 400,120'" fill="url(#fill)"/>
+    <polyline [attr.points]="line" fill="none" stroke="var(--accent)" stroke-width="2.7"/>
+    @if(point>=0){<circle [attr.cx]="x(point)" [attr.cy]="y(current.latency[point].millis)" r="5" fill="var(--ink)"/>}
+  </svg>
+  <div class="row muted"><span>{{current.latency[0].time|date:'HH:mm':'UTC'}}</span><span class="warn">– – 1,000 ms threshold</span><span>{{current.latency.at(-1)?.time|date:'HH:mm':'UTC'}}</span></div>
+} @else {<p>No p95 samples submitted.</p>}
+</section>
+<section>
+  <div class="row"><h2>Evidence timeline</h2>
+    @if(selected||focus.length){<button (click)="selected='';focus=[]">Clear filter ×</button>}
+    @else{<button (click)="showMetrics=!showMetrics">{{showMetrics?'Key events':'All events'}} ↓</button>}
+  </div>
+  <div class="scroll">@for(e of timeline;track e.id){
+    <div class="event"><time>{{e.time|date:'HH:mm:ss':'UTC'}}</time><div class="rail"><i [class.ok]="e.kind==='DEPLOYMENT'"></i></div>
+      <div><small [class.warn]="e.kind==='LOG'">{{e.kind}}</small> <strong>{{e.service}}</strong> <span class="muted">#{{e.id}}</span><p>{{e.message}}</p></div>
+    </div>
+  }@empty{<p>No matching events in this view.</p>}</div>
+</section>
+<section><div class="row"><h2>Root cause hypotheses</h2><small>RULES</small></div>
+  @for(h of current.investigation.hypotheses;track h.cause){
+    <article><strong><span class="rank">0{{$index+1}}</span>{{h.cause}}</strong>
+      <p>{{h.nextCheck}}</p>
+      <button class="link" (click)="focus=h.evidenceIds;selected=''">{{h.signalTypes}} signal types · Show evidence →</button>
+    </article>
+  }@empty{<p>Insufficient matching signals.</p>}
+  @if(related.length){<div class="related">Similar history @for(id of related;track id){<button class="link" (click)="select(id)">{{id.slice(0,12)}} ↗</button>}</div>}
+</section>
+</div>
+@if(report){
+<div class="overlay" (click)="report=false"></div><section class="drawer" role="dialog" aria-label="Incident report">
+  <div class="row"><h2>Incident report</h2><button (click)="report=false">Close ×</button></div>
+  <small>{{current.synthetic?'SYNTHETIC TELEMETRY':'SUBMITTED TELEMETRY'}} · {{current.id}}</small>
+  <h1>{{titleText}}</h1><p>{{current.investigation.assessment}}</p>
+  <h3>Observed</h3>{{current.investigation.observedServices.join(', ')}}
+  <h3>Potential impact</h3>{{current.exposed.join(', ')||'No trigger'}}<p>At least 1,000 ms p95 or two matching signal types within five minutes on one service. Includes callers.</p>
+  <h3>Verification checklist</h3>
+  @for(h of current.investigation.hypotheses;track h.cause){<p>{{h.nextCheck}} <b>#{{h.evidenceIds.join(', #')}}</b></p>}
+  @if(demo){<p>Read-only replay · AI generation is offline. This report uses rules and recorded evidence.</p>}
+  @else{<button (click)="generate()" [disabled]="busy">{{busy?'Retrieving…':'Generate AI RCA'}}</button><p class="error">{{error}}</p>
+    @if(generated){<h3>AI draft · verify before use</h3><pre>{{generated.answer}}</pre><details><summary>Retrieved evidence</summary><pre>{{generated.evidence}}</pre></details>}}
+  <button class="primary" (click)="download()">Export evidence ↓</button>
+</section>}
+}
+@if(page==='Code explorer'){
+  <div class="heading"><div><small>JAVA AST · {{graph?.repository}}</small><h1>Code explorer</h1></div>
+  @if(!demo){<div class="tools"><input placeholder="owner/repository" [(ngModel)]="repo"><button class="primary" (click)="loadCode(true)" [disabled]="busy">Index GitHub</button></div>}</div>
+  <p class="error">{{error}}</p>
+  @if(graph){<div class="explorer">
+    <section><h2>Types · {{graph.units.length}}</h2><input placeholder="Find class, method or API" [(ngModel)]="filter">
+    <div class="types">@for(u of matches;track $index){<button [class.active]="u===unit" (click)="inspect(u)">{{u.name}}<em>{{u.path.split('/')[0]}}</em></button>}@empty{<p>No matching types.</p>}</div></section>
+    @if(unit){<section><small>STATIC ANALYSIS</small><h1>{{unit.name}}</h1><code>{{unit.path}}</code>
+      <h3>API flow</h3>@for(r of unit.routes;track $index){<article><b>{{r.mapping}}</b><p>↳ {{r.method}}() · line {{r.line}}</p><code>{{r.calls.join(' → ')||'No direct scoped calls'}}</code></article>}@empty{<p>No mapped methods on this type.</p>}
+      <h3>Dependencies</h3>@for(n of unit.dependencies;track n){<button (click)="openUnit(n)">{{n}} ↗</button>}@empty{<p>No unique local references.</p>}
+      <h3>Change impact · {{affected.length}} dependent types</h3>
+      @for(a of affected;track $index){<article><button class="link" (click)="inspect(a)">{{a.name}} ↗</button>@for(r of a.routes;track $index){<p>{{r.mapping}}</p>}</article>}@empty{<p>No callers found in the type graph.</p>}
+      <h3>Declared methods</h3><code>{{unit.methods.join(', ')||'None'}}</code>
+      <p>Type references and scoped calls are static candidates. Duplicate names are excluded from dependency matching. {{graph.skipped.length}} files failed parsing.</p>
+    </section>}
+  </div>}
+}
+@if(page==='Investigate'){<incident-workspace/>}
+@if(page==='Knowledge'){
 <div class="metrics"><article><small>DOCUMENTS</small><b>{{docs.length}}</b></article><article><small>INDEXED & READY</small><b>{{ready}}</b></article><article><small>TRANSPORT</small><b class="transport">MCP / HTTP</b></article></div>
 <div class="columns"><section><div class="eyebrow">01 / AI INVESTIGATION</div><h2>Ask your knowledge base</h2><label for="question">Engineering question</label><textarea id="question" [(ngModel)]="question" rows="3" maxlength="2000"></textarea><button (click)="ask()" [disabled]="busy||!question.trim()">{{busy?'Investigating…':'Investigate with AI →'}}</button><p *ngIf="error" class="error">{{error}}</p><div *ngIf="answer as a" class="result"><div class="eyebrow">MCP TOOL: {{a.tool}}</div><h3>Investigation</h3><p class="answer">{{a.answer}}</p><details><summary>Retrieved evidence (actual tool response)</summary><pre>{{a.evidence}}</pre></details></div></section>
-<section><div class="eyebrow">02 / KNOWLEDGE BASE</div><h2>Ingest a runbook</h2><label for="title">Document title</label><input id="title" [(ngModel)]="title" maxlength="200" placeholder="Database connection pool runbook"><label for="body">Document text</label><textarea id="body" [(ngModel)]="body" rows="6" maxlength="50000" placeholder="Paste technical documentation or incident notes…"></textarea><button class="secondary" (click)="upload()" [disabled]="uploading||!title.trim()||!body.trim()">{{uploading?'Submitting…':'Queue for indexing'}}</button><h3>Document inventory</h3><p *ngIf="!docs.length" class="muted">No documents yet. Upload a runbook to begin.</p><div class="doc" *ngFor="let d of docs"><span>{{d.title}}</span><span class="status" [class.ready]="d.status==='READY'">{{d.status}}</span></div></section></div><incident-workspace></incident-workspace></main>
-<footer>DEVINTEL / v0.1 · LOCAL PROTOTYPE · JAVA + SPRING AI + KAFKA + PGVECTOR</footer>
+<section><div class="eyebrow">02 / KNOWLEDGE BASE</div><h2>Ingest a runbook</h2><label for="title">Document title</label><input id="title" [(ngModel)]="title" maxlength="200" placeholder="Database connection pool runbook"><label for="body">Document text</label><textarea id="body" [(ngModel)]="body" rows="6" maxlength="50000" placeholder="Paste technical documentation or incident notes…"></textarea><button class="secondary" (click)="upload()" [disabled]="uploading||!title.trim()||!body.trim()">{{uploading?'Submitting…':'Queue for indexing'}}</button><h3>Document inventory</h3><p *ngIf="!docs.length" class="muted">No documents yet. Upload a runbook to begin.</p><div class="doc" *ngFor="let d of docs"><span>{{d.title}}</span><span class="status" [class.ready]="d.status==='READY'">{{d.status}}</span></div></section></div>
+}</main></div></div>
