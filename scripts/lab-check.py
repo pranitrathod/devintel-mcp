@@ -11,7 +11,7 @@ def call(path, key=None, expected=200, authorized=True, body=None):
         headers["Idempotency-Key"] = key
     if authorized:
         headers["Authorization"] = "Bearer " + token
-    data = json.dumps(body).encode() if body else b"" if key else None
+    data = json.dumps(body).encode() if body is not None else b"" if key else None
     req = urllib.request.Request(api+path, data=data, headers=headers)
     try:
         with urllib.request.urlopen(req,timeout=180) as response:
