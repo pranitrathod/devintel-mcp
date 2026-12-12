@@ -1,0 +1,20 @@
+FROM node:22-alpine AS ui
+WORKDIR /ui
+COPY dashboard/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY dashboard/ .
+RUN npm run build
+
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+COPY . .
+COPY --from=ui /ui/dist/dashboard/browser/ ai-gateway/src/main/resources/static/
+RUN mvn -B -pl ai-gateway -am package -DskipTests
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /src/ai-gateway/target/ai-gateway-*.jar app.jar
+ENV SPRING_PROFILES_ACTIVE=demo JAVA_TOOL_OPTIONS="-Xms48m -Xmx192m -XX:MaxMetaspaceSize=144m -XX:+UseSerialGC -XX:ActiveProcessorCount=1"
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["java","-jar","app.jar"]

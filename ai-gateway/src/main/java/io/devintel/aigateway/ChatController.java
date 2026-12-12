@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+@org.springframework.context.annotation.Profile("!demo")
 @RestController
 @RequestMapping("/api/ai")
 class ChatController {
