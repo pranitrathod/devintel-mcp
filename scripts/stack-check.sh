@@ -14,6 +14,28 @@ done
 docker compose up -d --build knowledge-service mcp-server ai-gateway
 curl --retry 35 --retry-delay 3 --retry-all-errors -fsS http://localhost:8083/actuator/health
 python3 scripts/smoke.py
+python3 - <<'PYTHON'
+import json, os, urllib.request, urllib.error
+base = "http://localhost:8083/api/ai/"
+headers = {"Authorization": "Bearer " + os.environ["DEVINTEL_TOKEN"], "Content-Type": "application/json"}
+for table in ("documents", "chunks", "ingestion_outbox", "ingestion_dead_letters"):
+    body = json.dumps({"question": f"What are the data in {table} table?"}).encode()
+    req = urllib.request.Request(base+"tables/ask", data=body, headers=headers)
+    preview = json.load(urllib.request.urlopen(req, timeout=10))
+    assert preview["table"] == table
+    assert preview["rows"] or table == "ingestion_dead_letters"
+    assert all(not set(row).intersection({"body","embedding","payload","failure"}) for row in preview["rows"])
+req = urllib.request.Request(base+"chat", data=body, headers=headers)
+assert json.load(urllib.request.urlopen(req, timeout=10))["tool"] == "table_preview"
+for req in [urllib.request.Request(base+"tables/ask", data=body, headers={"Content-Type":"application/json"}),
+            "http://localhost:8081/api/knowledge/tables/documents?limit=1"]:
+    try:
+        urllib.request.urlopen(req, timeout=10)
+        raise AssertionError("Preview allowed without analyst token")
+    except urllib.error.HTTPError as error:
+        assert error.code == 403
+print("PostgreSQL table previews and access checks passed")
+PYTHON
 python3 - <<'PY'
 import json,os,urllib.request
 req=urllib.request.Request("http://localhost:8083/api/ai/cases/INC-1042/rca",data=b"",headers={"Authorization":"Bearer "+os.environ["DEVINTEL_TOKEN"]})

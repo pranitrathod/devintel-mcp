@@ -6,6 +6,8 @@ DevIntel is an engineering assistant for Java developers. It traces REST APIs to
 
 [Live demo](https://devintel-ops-pranit.onrender.com) · [Local setup](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/docs/LOCAL-SETUP.md) · [Engineering guide](https://github.com/pranitrathod/devintel-mcp/blob/feature/incident-intelligence/docs/ENGINEERING-GUIDE.md)
 
+Open [Ask DevIntel](https://devintel-ops-pranit.onrender.com/#ask) and try **“What data is in the gateway_samples table?”** for measured requests. Try **“Which tables does POST /api/knowledge/documents write to?”** for a source trace. Local analysts can also ask **“Show 5 rows from documents”** after indexing a runbook. Importing a repository gives access to source code only.
+
 ## Features
 
 - **Code intelligence:** Java source analysis, API flows, SQL tables and dependencies.
@@ -17,6 +19,7 @@ DevIntel is an engineering assistant for Java developers. It traces REST APIs to
 ```mermaid
 flowchart LR
     UI[Angular] --> G[Spring Boot gateway]
+    G -->|Read selected fields| K
     G --> J[JavaParser / incident rules]
     G --> R[(Redis)]
     G --> M[MCP server]

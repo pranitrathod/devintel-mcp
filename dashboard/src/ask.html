@@ -1,19 +1,40 @@
 <div class="heading"><div><small>REPOSITORY · {{graph.repository}}</small><h1>Ask DevIntel</h1>
-<p>Enter an API path, a Java class or a method to trace its work.</p></div><span class="tagline">Java AST · {{graph.evidence.length}} declarations</span></div>
+<p>Trace a Java method or ask for actual rows from a connected DevIntel table.</p></div><span class="tagline">Java AST · {{graph.evidence.length}} declarations</span></div>
 <section class="question-box">
-<form (ngSubmit)="run(question)"><input name="question" aria-label="Ask about code" [(ngModel)]="question" maxlength="500" placeholder="Which tables does this API use?"><button class="primary" [disabled]="!question.trim()">Ask ↗</button></form>
-<div class="suggestions">@for(q of examples;track $index){<button (click)="run(q)">{{q}}</button>}</div>
+<form (ngSubmit)="run(question)"><input name="question" aria-label="Ask about code" [(ngModel)]="question" maxlength="500" placeholder="What data is in the gateway_samples table?"><button class="primary" [disabled]="!question.trim()">Ask ↗</button></form>
+<div class="suggestions"><button class="primary" (click)="run('Show the latest 10 rows from gateway_samples')">View live rows ↗</button>@for(q of examples;track $index){<button (click)="run(q)">{{q}}</button>}</div>
 </section>
-@if(result.length){
+@if(reading){
+  <section class="reply" role="status">Reading the database…</section>
+} @else if(tableError){
+  <section class="reply"><h2>Table lookup</h2><p role="alert">{{tableError}}</p>
+  <div class="suggestions">@for(name of tables;track name){<button (click)="run('Show data in '+name+' table')">{{name}}</button>}</div></section>
+} @else if(table){
+  <section class="reply">
+    <div class="row"><small>DATABASE RESULT · {{table.source}}</small><button (click)="run(submitted)">Refresh rows ↻</button></div>
+    <h2>{{table.table}}</h2><p>{{table.message}} Read {{table.readAt|date:'MMM d, HH:mm:ss':'UTC'}} UTC.</p>
+    @if(table.rows.length){
+      <div class="tableScroll"><table aria-label="Database results">
+        <thead><tr>@for(column of columns;track column){<th>{{column}}</th>}</tr></thead>
+        <tbody>@for(row of table.rows;track $index){<tr>@for(column of columns;track column){<td>{{row[column]??'—'}}</td>}</tr>}</tbody>
+      </table></div>
+    }
+    @if(table.hasMore&&table.rows.length<25){<button class="link" (click)="run('Show 25 rows from '+table.table)">Show up to 25 rows →</button>}
+    @if(table.hasMore&&table.rows.length===25){<p>Preview limited to 25 rows.</p>}
+    <p>Read-only query · Selected columns only · Rows are never sent to the model.</p>
+    @if(table.table==='gateway_samples'){<p>Measured gateway requests since startup. Duration is in microseconds. Only the latest 5,000 samples are retained.</p>}
+    <div class="suggestions">@for(name of tables;track name){<button (click)="run('Show data in '+name+' table')">{{name}}</button>}</div>
+  </section>
+} @else if(result.length){
 <section class="reply">
   <div class="row"><small>STATIC SOURCE ANALYSIS</small>
   @if(!demo){<button (click)="generate()" [disabled]="pending">{{pending?'Generating…':'Explain with AI'}}</button>}</div>
   <h2>{{submitted}}</h2><p class="answerText">{{summary}}</p>
   @if(ai){<article><small>MODEL RESPONSE · VERIFY AGAINST SOURCE</small><pre>{{ai}}</pre></article>}
   @if(rows.length){
-  <h3>Database access</h3>
+  <h3>Database access</h3><p>Static code references. Select a table to check whether live rows are available.</p>
   @for(row of rows;track $index){
-    <div class="dbrow"><small>{{row.operation}}</small><code>{{row.target}}</code><a [href]="source(row.fact,row.line)" target="_blank" rel="noopener">{{row.fact.owner}}.java · L{{row.line}} ↗</a></div>
+    <div class="dbrow"><small>{{row.operation}}</small><button class="link" (click)="run('Show data in '+row.target+' table')">{{row.target}} ↗</button><a [href]="source(row.fact,row.line)" target="_blank" rel="noopener">{{row.fact.owner}}.java · L{{row.line}} ↗</a></div>
   }}
   <h3>Call path and evidence</h3>
   @for(item of result;track $index){
