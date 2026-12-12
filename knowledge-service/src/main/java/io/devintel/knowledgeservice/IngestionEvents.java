@@ -1,6 +1,7 @@
 package io.devintel.knowledgeservice;
 
 import java.util.UUID;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,9 +39,17 @@ class IngestionEvents {
 @Configuration
 class KafkaConfiguration {
     @Bean org.apache.kafka.clients.admin.NewTopic ingestionTopic() { return TopicBuilder.name(IngestionEvents.TOPIC).partitions(3).replicas(1).build(); }
-    @Bean DefaultErrorHandler errorHandler(JdbcTemplate db) {
+    @Bean DefaultErrorHandler errorHandler(JdbcTemplate db, org.springframework.transaction.support.TransactionTemplate tx) {
         return new DefaultErrorHandler((record,error) -> {
-            db.update("UPDATE documents SET status='FAILED' WHERE id=? AND status='PENDING'", UUID.fromString(record.value().toString()));
+            tx.executeWithoutResult(status -> {
+                String payload = Objects.toString(record.value(), "");
+                db.update("""
+                    INSERT INTO ingestion_dead_letters(topic,partition_id,offset_id,payload,failure)
+                    VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING
+                    """,record.topic(),record.partition(),record.offset(),payload,error.getClass().getSimpleName());
+                if (payload.matches("(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
+                    db.update("UPDATE documents SET status='FAILED' WHERE id=? AND status='PENDING'", UUID.fromString(payload));
+            });
         }, new FixedBackOff(3000L, 2));
     }
 }

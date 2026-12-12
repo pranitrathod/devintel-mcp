@@ -24,3 +24,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
+
+  model-smoke:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/incident-intelligence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/stack-check.sh
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.models.yaml logs --tail 60
