@@ -1,0 +1,43 @@
+<div class="heading"><div><small>LIVE · THIS DEVINTEL INSTANCE</small>
+  <h1>Gateway traffic</h1>
+  <div class="sub">Measured HTTP requests · Updated every 10 seconds</div></div>
+  <div class="tools"><select aria-label="Time window" [(ngModel)]="minutes" (ngModelChange)="refresh()">
+    @for(m of [1,5,15,60];track m){<option [ngValue]="m">Last {{m}} min</option>}
+  </select><button (click)="refresh()" [disabled]="busy">Refresh</button></div>
+</div>
+@if(error){<p class="error" role="alert">{{error}}</p>}
+@if(data;as d){
+  <div class="healthCards measurements">
+    <section><small>REQUESTS</small><div class="number">{{d.requests|number}}</div></section>
+    <section><small>SERVER ERRORS</small><div class="number" [class.warn]="d.failures>0">{{d.failures}}</div></section>
+    <section><small>P95 LATENCY</small><div class="number">{{d.requests?(d.p95Ms|number:'1.1-2'):'—'}} <span>ms</span></div></section>
+    <section><small>ROUTES SEEN</small><div class="number">{{d.routes.length}}</div></section>
+  </div>
+  <section class="history">
+    <div class="row"><h2>Request volume</h2><small>AS OF {{d.measuredAt|date:'HH:mm:ss':'UTC'}} UTC</small></div>
+    @if(d.requests){
+      <div class="bars strip">
+        @for(b of d.buckets;track b.start){
+          <div [title]="(b.start|date:'HH:mm:ss':'UTC')+' UTC · '+b.requests+' requests · '+b.failures+' server errors'">
+            <span>{{b.requests}}</span>
+            <b [class.bad]="b.failures" [style.height.%]="b.requests?Math.max(2,82*b.requests/scale):0"></b>
+          </div>
+        }
+      </div>
+      <div class="row muted"><span>{{d.buckets[0].start|date:'HH:mm:ss':'UTC'}} UTC</span><span>12 equal intervals</span><span>{{d.measuredAt|date:'HH:mm:ss':'UTC'}} UTC</span></div>
+    }@else{<p>No completed API requests in this window. Try analyzing a sanitized log below.</p>}
+  </section>
+  <section>
+    <div class="row"><h2>API health</h2><span class="muted">Server processing time</span></div>
+    <div class="tableScroll"><table>
+      <thead><tr><th>Operation</th><th>State</th><th>Requests</th><th>4xx</th><th>5xx</th><th>p95</th><th>Last seen · UTC</th></tr></thead>
+      <tbody>@for(r of d.routes;track r.operation){
+        <tr><td>{{r.operation}}</td><td [class]="r.state">{{r.state}}</td><td>{{r.requests}}</td><td>{{r.rejected}}</td><td>{{r.failures}}</td>
+          <td>{{r.p95Ms|number:'1.1-2'}} ms</td><td>{{r.lastSeen|date:'HH:mm:ss':'UTC'}}</td></tr>
+      }</tbody>
+    </table></div>
+    <p>Shared traffic for selected gateway APIs, including dashboard loads. Monitoring polls are excluded. Up to 5,000 samples are kept in memory until a restart. State reflects the selected window.</p>
+    <div class="suggestions"><button class="primary" (click)="navigate.emit('Investigate')">Analyze your logs ↗</button>
+      <button (click)="navigate.emit('Service health')">Explore synthetic overnight replay →</button></div>
+  </section>
+}

@@ -1,0 +1,7 @@
+server.port: ${PORT:8080}
+devintel.demo: true
+spring.ai.mcp.client.enabled: false
+spring.ai.model.chat: none
+management.health.redis.enabled: false
+management.tracing.enabled: false
+spring.ai.model.embedding: none

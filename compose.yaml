@@ -1,4 +1,8 @@
 services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redisdata:/data"]
   postgres:
     image: pgvector/pgvector:pg16
     environment:
@@ -55,15 +59,21 @@ services:
     build: {context: ., dockerfile: ai-gateway/Dockerfile}
     environment:
       MCP_URL: http://mcp-server:8082
+      SPRING_DATA_REDIS_HOST: redis
+      DEVINTEL_TOKEN: ${DEVINTEL_TOKEN:-}
+      MANAGEMENT_TRACING_ENABLED: ${TRACING_ENABLED:-false}
+      MANAGEMENT_OTLP_TRACING_ENDPOINT: ${OTLP_ENDPOINT:-http://localhost:4318/v1/traces}
       OLLAMA_URL: http://host.docker.internal:11434
       CHAT_MODEL: ${CHAT_MODEL:-qwen2.5:3b}
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["127.0.0.1:8083:8083"]
     depends_on:
       mcp-server: {condition: service_healthy}
+      redis: {condition: service_started}
   dashboard:
     build: {context: dashboard}
     ports: ["127.0.0.1:4200:80"]
     depends_on: [ai-gateway, knowledge-service]
 volumes:
   pgdata:
+  redisdata:

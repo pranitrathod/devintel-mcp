@@ -12,3 +12,9 @@ CREATE TABLE IF NOT EXISTS chunks (
     PRIMARY KEY(document_id, ordinal)
 );
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx ON chunks USING hnsw (embedding vector_cosine_ops);
+
+CREATE TABLE IF NOT EXISTS ingestion_dead_letters (
+    topic text NOT NULL, partition_id integer NOT NULL, offset_id bigint NOT NULL,
+    payload text, failure text NOT NULL, failed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY(topic,partition_id,offset_id)
+);

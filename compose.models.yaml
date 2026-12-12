@@ -1,0 +1,12 @@
+services:
+  ollama:
+    image: ollama/ollama:0.12.11
+    volumes: ["models:/root/.ollama"]
+  knowledge-service:
+    environment:
+      OLLAMA_URL: http://ollama:11434
+  ai-gateway:
+    environment:
+      OLLAMA_URL: http://ollama:11434
+volumes:
+  models:

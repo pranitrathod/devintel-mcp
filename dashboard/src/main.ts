@@ -1,16 +1,83 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import {LiveTelemetry} from './live';
+import {AskCode} from './ask';
+import {HealthReplay} from './health';
+import {Case,View,Graph,Unit,layout,impact} from './models';
+import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { IncidentWorkspace } from './incident';
 interface Doc {id:string;title:string;status:string;created_at:string;}
-interface Answer {answer:string;evidence:string;tool:string;}
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./app.html'})
+interface Answer {citationReview:string;answer:string;evidence:string;tool:string;}
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace,AskCode,HealthReplay,LiveTelemetry],templateUrl:'./app.html'})
 class App implements OnInit,OnDestroy {
   docs:Doc[]=[]; title=''; body=''; question='Why does HikariCP report connection timeouts?'; answer:Answer|null=null;
   busy=false; uploading=false; error=''; timer?:ReturnType<typeof setInterval>;
   constructor(private http:HttpClient){}
-  ngOnInit(){this.refresh(); this.timer=setInterval(()=>this.refresh(),3000);}
+  Math=Math;
+  seed="";codeRef="feature/incident-intelligence";
+  askAbout(q:string){this.seed=q;this.go("Ask DevIntel");}
+  page='Live traffic'; light=false; demo=true; loading=true; loadError=''; views:View[]=[]; current!:Case;
+  related:string[]=[]; map!:ReturnType<typeof layout>; selected=''; focus:number[]=[]; showMetrics=false;
+  token=''; repo=''; graph?:Graph; unit?:Unit; filter=''; affected:Unit[]=[]; report=false; generated?:Answer;
+  omitted=""; sensitivity:View["sensitivity"]=[];
+  point=-1; peak=0; line=''; ceiling=0;
+  routes:Record<string,string>={'#live':'Live traffic','#investigate':'Investigate','#health':'Service health','#ask':'Ask DevIntel','#code':'Code explorer','#incidents':'Incidents'};
+  go(page:string){
+    this.page=page;
+    const hash=Object.keys(this.routes).find(k=>this.routes[k]===page);
+    if(hash&&location.hash!==hash)history.pushState(null,'',hash);
+    window.scrollTo(0,0);
+  }
+  @HostListener('window:hashchange')
+  readPage(){this.page=this.routes[location.hash]||'Live traffic';}
+  ngOnInit(){this.readPage();this.reload();this.loadCode();}
+  reload(id?:string){
+    this.loadError='';
+    this.http.get<{demo:boolean,cases:View[]}>('/api/ai/cases').subscribe({next:data=>{
+      this.demo=data.demo;this.views=data.cases;this.select(id||this.views[0].incident.id);this.loading=false;
+      if(!data.demo&&!this.timer){this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}
+    },error:()=>{this.loading=false;this.loadError='Incident feed unavailable. Check gateway and Redis connectivity.';}});
+  }
+  select(id:string){
+    const v=this.views.find(x=>x.incident.id===id)!;
+    this.sensitivity=v.sensitivity;this.omitted="";this.current=v.incident;this.related=v.related;this.map=layout(this.current);this.selected='';this.focus=[];this.showMetrics=false;this.report=false;this.generated=undefined;this.error='';
+    this.point=-1;this.peak=Math.max(0,...this.current.latency.map(p=>p.millis));
+    this.ceiling=Math.max(1200,Math.ceil(this.peak/500)*500);
+    this.line=this.current.latency.map((p,i)=>this.x(i)+','+this.y(p.millis)).join(' ');
+  }
+  x(i:number){return i*400/Math.max(1,this.current.latency.length-1);}
+  y(ms:number){return 120-120*ms/this.ceiling;}
+  get timeline(){return this.current.investigation.timeline.filter(e=>this.focus.length?this.focus.includes(e.id):
+    (!this.selected||e.service===this.selected)&&(this.showMetrics||!e.message.startsWith('p95_ms=')));}
+  get titleText(){return this.current.investigation.hypotheses[0]?.cause||'Telemetry investigation';}
+  get headers(){return {Authorization:'Bearer '+this.token};}
+  loadCode(importing=false){
+    this.busy=true;this.error='';
+    const path='/api/ai/code';
+    (importing?this.http.post<Graph>(path,null,{params:{repo:this.repo},headers:this.headers}):this.http.get<Graph>(path))
+      .subscribe({next:g=>{this.busy=false;this.codeRef=importing?"HEAD":"feature/incident-intelligence";this.graph=g;this.filter='';this.unit=undefined;
+        const start=g.units.find(x=>x.name==='CaseController')||g.units.find(x=>x.routes.length)||g.units[0];if(start)this.inspect(start);
+      },error:()=>{this.busy=false;this.error='Cannot index repository. Check analyst access, GitHub availability and archive size.';}});
+  }
+  inspect(u:Unit){this.unit=u;this.affected=impact(this.graph!.units,u);}
+  openUnit(name:string){const target=this.graph?.units.find(u=>u.name===name);if(target)this.inspect(target);}
+  get matches(){return this.graph?.units.filter(u=>[u.name,...u.methods,...u.routes.map(r=>r.mapping)].join(' ').toLowerCase().includes(this.filter.toLowerCase()));}
+  generate(){
+    const id=this.current.id;this.busy=true;this.error='';
+    this.http.post<Answer>('/api/ai/cases/'+id+'/rca',null,{headers:this.headers}).subscribe({
+      next:r=>{if(this.current.id===id)this.generated=r;this.busy=false;},
+      error:()=>{this.busy=false;this.error='RCA unavailable. Check analyst token, MCP and model connectivity.';}});
+  }
+  download(){
+    const c=this.current;
+    const text=[c.id+' · '+this.titleText,c.synthetic?'Synthetic telemetry':'Submitted telemetry',c.investigation.assessment,
+      'Potential impact: '+c.exposed.join(', '),...c.investigation.hypotheses.map(h=>h.cause+' [#'+h.evidenceIds.join(', #')+'] '+h.nextCheck),
+      ...c.investigation.timeline.map(e=>'#'+e.id+' '+e.time+' '+e.service+' '+e.message),
+      this.generated?.answer||'',this.generated?.evidence||''].join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=c.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);
+  }
   ngOnDestroy(){clearInterval(this.timer);}
   refresh(){this.http.get<Doc[]>('/api/knowledge/documents').subscribe({next:d=>this.docs=d,error:()=>{}});}
   upload(){this.uploading=true;this.error='';this.http.post('/api/knowledge/documents',{title:this.title,text:this.body}).subscribe({next:()=>{this.title='';this.body='';this.uploading=false;this.refresh();},error:()=>{this.error='Upload failed. Check the knowledge service.';this.uploading=false;}});}
