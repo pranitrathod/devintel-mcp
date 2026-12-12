@@ -14,7 +14,7 @@ public class TelemetryController {
     }
 
     @GetMapping("/live")
-    public HealthWindowDto live(@RequestParam(defaultValue = "15") int minutes) {
+    public HealthWindowDto live(@RequestParam(defaultValue = "15") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(60) int minutes) {
         return service.window(minutes);
     }
 }

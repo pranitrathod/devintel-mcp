@@ -3,6 +3,7 @@ package io.devintel.knowledgeservice.controller;
 import io.devintel.knowledgeservice.service.KnowledgeService;
 
 import java.util.List;
+import jakarta.validation.Valid;
 import io.devintel.knowledgeservice.dto.UploadDocumentRequest;
 import io.devintel.knowledgeservice.dto.DocumentReceipt;
 import io.devintel.knowledgeservice.dto.DocumentResponse;
@@ -22,7 +23,7 @@ public class KnowledgeController {
 
     @PostMapping("/documents")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public DocumentReceipt upload(@RequestBody UploadDocumentRequest request) {
+    public DocumentReceipt upload(@Valid @RequestBody UploadDocumentRequest request) {
         return service.submit(request);
     }
 
@@ -32,7 +33,7 @@ public class KnowledgeController {
     }
 
     @PostMapping("/search")
-    public List<SearchHitResponse> search(@RequestBody SearchRequest request) {
+    public List<SearchHitResponse> search(@Valid @RequestBody SearchRequest request) {
         return service.search(request);
     }
 }

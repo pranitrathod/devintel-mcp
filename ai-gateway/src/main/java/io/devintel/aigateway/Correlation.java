@@ -8,9 +8,12 @@ import static io.devintel.aigateway.IncidentAnalyzer.*;
 
 @Service
 class Correlation {
-    record Link(String caller,String target) {}
+    record Link(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp="[a-zA-Z0-9_.-]{1,64}") String caller,
+                @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp="[a-zA-Z0-9_.-]{1,64}") String target) {}
     record Sample(Instant time,double millis) {}
-    record Batch(List<Event> events,List<Link> links) {}
+    record Batch(@jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max=100)
+                 List<@jakarta.validation.constraints.NotNull @jakarta.validation.Valid Event> events,
+                 @jakarta.validation.constraints.Size(max=30) List<@jakarta.validation.constraints.NotNull @jakarta.validation.Valid Link> links) {}
     record Case(String id,boolean synthetic,Investigation investigation,List<Link> links,List<Sample> latency,
                 Set<String> exposed,List<Integer> triggers,String severity) {}
     private final IncidentAnalyzer analyzer;
@@ -18,6 +21,7 @@ class Correlation {
     Correlation(IncidentAnalyzer analyzer){this.analyzer=analyzer;}
 
     Case evaluate(String key,Batch batch,boolean synthetic) {
+        if (batch == null) throw new IllegalArgumentException("Incident batch required");
         var result=analyzer.investigate(batch.events());
         List<Link> links=batch.links()==null?List.of():batch.links();
         if(links.size()>30 || links.stream().anyMatch(l -> l==null || invalid(l.caller()) || invalid(l.target())))

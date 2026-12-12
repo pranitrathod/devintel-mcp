@@ -7,7 +7,10 @@ import org.springframework.stereotype.Service;
 @Service
 class IncidentAnalyzer {
     enum Kind { LOG, METRIC, DEPLOYMENT, TRACE }
-    record Event(Instant time, Kind kind, String service, String message) {}
+    record Event(@jakarta.validation.constraints.NotNull Instant time,
+                 @jakarta.validation.constraints.NotNull Kind kind,
+                 @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=100) String service,
+                 @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=2000) String message) {}
     record Evidence(int id, Instant time, Kind kind, String service, String message) {}
     record Hypothesis(String cause, int signalTypes, List<Integer> evidenceIds, String nextCheck) {}
     record Investigation(List<Evidence> timeline, List<Hypothesis> hypotheses, List<String> observedServices,

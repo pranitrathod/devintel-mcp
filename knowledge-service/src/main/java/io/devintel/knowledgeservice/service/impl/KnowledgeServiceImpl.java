@@ -3,6 +3,7 @@ package io.devintel.knowledgeservice.service.impl;
 import io.devintel.knowledgeservice.Chunker;
 import io.devintel.knowledgeservice.service.KnowledgeService;
 import io.devintel.knowledgeservice.exception.InvalidKnowledgeRequestException;
+import io.devintel.knowledgeservice.exception.EmbeddingUnavailableException;
 
 import java.util.List;
 import java.util.UUID;
@@ -55,7 +56,7 @@ public class KnowledgeServiceImpl implements KnowledgeService {
         var chunks = Chunker.split(doc.body(), 900, 150);
         for (int i = 0; i < chunks.size(); i++) {
             String text = chunks.get(i);
-            knowledgeDao.insertChunk(id, i, text, model.embed("search_document: " + text));
+            knowledgeDao.insertChunk(id, i, text, embed("search_document: " + text));
         }
         knowledgeDao.markReady(id);
     }
@@ -66,8 +67,20 @@ public class KnowledgeServiceImpl implements KnowledgeService {
             throw new InvalidKnowledgeRequestException("Search request is required");
         }
         requireText(search.query(), "query", 2000);
-        int limit = search.topK() == null ? 5 : Math.clamp(search.topK(), 1, 10);
-        return knowledgeDao.nearest(model.embed("search_query: " + search.query()), limit);
+        int limit = search.topK() == null ? 5 : search.topK();
+        if (limit < 1 || limit > 10) {
+            throw new InvalidKnowledgeRequestException("topK must be between 1 and 10");
+        }
+        return knowledgeDao.nearest(embed("search_query: " + search.query()), limit);
+    }
+
+    private float[] embed(String text) {
+        try {
+            return model.embed(text);
+        } catch (RuntimeException exception) {
+            // Translate only failures at the external model boundary. Kafka still sees a failure.
+            throw new EmbeddingUnavailableException(exception);
+        }
     }
 
     private void requireText(String value, String field, int limit) {

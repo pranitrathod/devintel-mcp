@@ -1,5 +1,7 @@
 package io.devintel.aigateway;
 
+import jakarta.validation.Valid;
+
 import java.util.*;
 import java.util.stream.IntStream;
 import org.springframework.ai.chat.client.ChatClient;
@@ -18,11 +20,13 @@ class CodeAssistant {
         this.embeddings=embeddings;
         this.chat=builder.build();
     }
-    record Query(String question,List<String> facts) {}
+    record Query(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=500) String question,
+                 @jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max=12)
+                 List<@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Size(max=900) String> facts) {}
 
     @PostMapping("/api/ai/code/explain")
-    Map<String,Object> explain(@RequestBody Query request) {
-        if(request.question()==null||request.question().isBlank()||request.question().length()>500||
+    Map<String,Object> explain(@Valid @RequestBody Query request) {
+        if(request==null||request.question()==null||request.question().isBlank()||request.question().length()>500||
            request.facts()==null||request.facts().isEmpty()||request.facts().size()>12||
            request.facts().stream().anyMatch(s->s==null||s.length()>900))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -37,7 +41,7 @@ class CodeAssistant {
                 .user(request.question()+"\nStatic facts:\n"+String.join("\n",ranked)).call().content();
             if(answer==null||answer.isBlank())throw new IllegalStateException();
             return Map.of("answer",answer,"retrieved",ranked);
-        }catch(RuntimeException ex){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Code model unavailable");}
+        }catch(RuntimeException ex){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Code model unavailable",ex);}
     }
     static double cosine(float[] left,float[] right) {
         double dot=0,a=0,b=0;

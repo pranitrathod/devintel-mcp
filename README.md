@@ -50,6 +50,8 @@ config/       KafkaConfiguration
 
 Upload flow: controller → service → DAO → JPA repository → PostgreSQL. Document and outbox rows commit together; Kafka indexes the document asynchronously. Native JPA queries keep pgvector search and outbox locking explicit. See the [JPA repositories](knowledge-service/src/main/java/io/devintel/knowledgeservice/repository) and [entities](knowledge-service/src/main/java/io/devintel/knowledgeservice/entity) and [database schema](knowledge-service/src/main/resources/schema.sql).
 
+API requests use Bean Validation and centralized RFC 9457 ProblemDetail errors with stable codes, field errors and request IDs. See [API error contract](docs/API-ERRORS.md).
+
 ## Run locally
 
 Clone the latest feature branch and follow [local setup](docs/LOCAL-SETUP.md) to start Docker, download Ollama models and generate the analyst token.

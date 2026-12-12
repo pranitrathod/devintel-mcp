@@ -1,5 +1,7 @@
 package io.devintel.aigateway;
 
+import jakarta.validation.Valid;
+
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
@@ -20,7 +22,7 @@ class CaseController {
     }
 
     @PostMapping
-    Case ingest(@RequestHeader("Idempotency-Key") UUID id, @RequestBody Batch batch) {
+    Case ingest(@RequestHeader("Idempotency-Key") UUID id, @Valid @RequestBody Batch batch) {
         return service.ingest(id, batch);
     }
 

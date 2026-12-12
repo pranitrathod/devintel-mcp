@@ -1,5 +1,7 @@
 package io.devintel.aigateway;
 
+import jakarta.validation.Valid;
+
 import java.util.Map;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
@@ -15,7 +17,7 @@ class ChatController {
     }
 
     @PostMapping("/chat")
-    Map<String, String> answer(@RequestBody RunbookService.Question request) {
+    Map<String, String> answer(@Valid @RequestBody RunbookService.Question request) {
         return service.answer(request);
     }
 }
