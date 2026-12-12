@@ -13,23 +13,30 @@ import org.springframework.util.backoff.FixedBackOff;
 
 @Configuration
 public class KafkaConfiguration {
+    private static final int TOPIC_PARTITIONS = 3;
+    private static final int LOCAL_REPLICAS = 1;
+    private static final long RETRY_DELAY_MS = 3000;
+    private static final long MAX_RETRIES = 2;
+
     @Bean
     NewTopic ingestionTopic() {
         return TopicBuilder.name(DocumentEventProducer.TOPIC)
-            .partitions(3)
-            .replicas(1)
+            .partitions(TOPIC_PARTITIONS)
+            .replicas(LOCAL_REPLICAS)
             .build();
     }
 
     @Bean
-    DefaultErrorHandler errorHandler(KnowledgeDao dao, TransactionTemplate tx) {
-        // Retry twice, then store the failed record and update document status.
+    DefaultErrorHandler errorHandler(KnowledgeDao knowledgeDao, TransactionTemplate transactions) {
+        // Retry retryable failures twice after the initial attempt. If recovery is
+        // needed, persist the failed record and mark its document FAILED atomically.
         return new DefaultErrorHandler((record, error) -> {
-            tx.executeWithoutResult(status -> {
-                String payload = Objects.toString(record.value(), "");
-                dao.deadLetter(record.topic(), record.partition(), record.offset(),
-                    payload, error.getClass().getSimpleName());
+            transactions.executeWithoutResult(status -> {
+                String documentId = Objects.toString(record.value(), "");
+                String failureType = error.getClass().getSimpleName();
+                knowledgeDao.deadLetter(record.topic(), record.partition(),
+                    record.offset(), documentId, failureType);
             });
-        }, new FixedBackOff(3000L, 2));
+        }, new FixedBackOff(RETRY_DELAY_MS, MAX_RETRIES));
     }
 }

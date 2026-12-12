@@ -15,8 +15,12 @@ import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
+/** Adapts business persistence operations to Spring Data JPA repositories. */
 @Repository
 public class JpaKnowledgeDao implements KnowledgeDao {
+    private static final int MAX_RECENT_DOCUMENTS = 200;
+    private static final int EMBEDDING_DIMENSIONS = 768;
+
     private final DocumentRepository documentRepository;
     private final OutboxRepository outboxRepository;
     private final ChunkRepository chunkRepository;
@@ -45,7 +49,7 @@ public class JpaKnowledgeDao implements KnowledgeDao {
 
     @Override
     public List<DocumentResponse> documents() {
-        return documentRepository.findRecent(PageRequest.of(0, 200));
+        return documentRepository.findRecent(PageRequest.of(0, MAX_RECENT_DOCUMENTS));
     }
 
     @Override
@@ -57,7 +61,7 @@ public class JpaKnowledgeDao implements KnowledgeDao {
 
     @Override
     public void insertChunk(UUID id, int ordinal, String text, float[] embedding) {
-        chunkRepository.insertIfAbsent(id, ordinal, text, vector(embedding));
+        chunkRepository.insertIfAbsent(id, ordinal, text, toPgVectorLiteral(embedding));
     }
 
     @Override
@@ -67,10 +71,8 @@ public class JpaKnowledgeDao implements KnowledgeDao {
 
     @Override
     public List<SearchHitResponse> nearest(float[] embedding, int limit) {
-        return chunkRepository.findNearest(vector(embedding), limit).stream()
-            .map(row -> new SearchHitResponse(
-                UUID.fromString(row[0].toString()), ((Number) row[1]).intValue(),
-                (String) row[2], (String) row[3], ((Number) row[4]).doubleValue()))
+        return chunkRepository.findNearest(toPgVectorLiteral(embedding), limit).stream()
+            .map(this::mapSearchHit)
             .toList();
     }
 
@@ -92,8 +94,18 @@ public class JpaKnowledgeDao implements KnowledgeDao {
         }
     }
 
-    private String vector(float[] values) {
-        if (values == null || values.length != 768) {
+    // The native query selects these five columns in this exact order.
+    private SearchHitResponse mapSearchHit(Object[] row) {
+        UUID documentId = UUID.fromString(row[0].toString());
+        int chunkOrdinal = ((Number) row[1]).intValue();
+        String title = (String) row[2];
+        String text = (String) row[3];
+        double similarity = ((Number) row[4]).doubleValue();
+        return new SearchHitResponse(documentId, chunkOrdinal, title, text, similarity);
+    }
+
+    private String toPgVectorLiteral(float[] values) {
+        if (values == null || values.length != EMBEDDING_DIMENSIONS) {
             throw new IllegalStateException("Expected a 768-dimensional embedding");
         }
         for (float value : values) {

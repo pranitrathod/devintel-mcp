@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
+/** Consumes document IDs; the database remains the source of truth for document content. */
 @Component
 public class DocumentEventConsumer {
     private final KnowledgeService knowledgeService;
@@ -15,7 +16,9 @@ public class DocumentEventConsumer {
 
     @KafkaListener(topics = DocumentEventProducer.TOPIC)
     public void consume(String documentId) {
-        // The service transaction and row lock handle duplicate delivery.
-        knowledgeService.index(UUID.fromString(documentId));
+        UUID id = UUID.fromString(documentId);
+        // The index transaction locks the document row and checks its status.
+        // Exceptions must propagate to Kafka's retry/dead-letter handler.
+        knowledgeService.index(id);
     }
 }

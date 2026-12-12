@@ -4,7 +4,7 @@
 
 DevIntel helps engineers trace REST APIs to Java methods and database tables, analyze failures and retrieve troubleshooting runbooks for AI-assisted root cause analysis.
 
-[Live demo](https://devintel-ops-pranit.onrender.com) · [Local setup](docs/LOCAL-SETUP.md) · [Engineering guide](docs/ENGINEERING-GUIDE.md)
+[Live demo](https://devintel-ops-pranit.onrender.com) · [Local setup](docs/LOCAL-SETUP.md) · [Code walkthrough](docs/CODE-WALKTHROUGH.md) · [Engineering guide](docs/ENGINEERING-GUIDE.md)
 
 ## What it does
 
@@ -53,6 +53,8 @@ Upload flow: controller → service → DAO → JPA repository → PostgreSQL. D
 API requests use Bean Validation and centralized RFC 9457 ProblemDetail errors with stable codes, field errors and request IDs. See [API error contract](docs/API-ERRORS.md).
 
 The [AI Gateway](ai-gateway/src/main/java/io/devintel/aigateway) follows the same layered style: controllers, DTOs, services, Redis repository, Java analysis, MCP/GitHub clients, configuration and exceptions. See the [gateway code map](ai-gateway/README.md).
+
+The [MCP server](mcp-server/README.md) exposes read-only tools and delegates database operations to the Knowledge Service through a typed REST client.
 
 ## Run locally
 
