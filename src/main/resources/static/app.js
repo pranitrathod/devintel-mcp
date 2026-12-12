@@ -83,15 +83,87 @@ function bind(id,path,display){
     }finally{button.disabled=false;}
   };
 }
-bind('import','source/import',(out,r)=>{out.textContent=r.declarations+' declarations indexed.'; select('#source article').replaceChildren();select('#ask article').replaceChildren();});
+bind('import','source/import',(out,r)=>{out.textContent=r.declarations+' declarations indexed.'; select('#source article').replaceChildren();resetView(); workspace();});
 bind('search','source/search',showEvidence);
 bind('schema','schema',showSchema);
 bind('query','query',showResult);
-bind('explain','source/ask',(out,r)=>{
-  add(out,'small','MODEL INTERPRETATION · VERIFY AGAINST SOURCE');
-  add(out,'p',r.interpretation);
-  add(out,'h3','Static evidence · possible dependencies');
-  const calls=r.evidence.map((u,i)=>({u,i})).filter(({u})=>u.facts.includes(' calls [')&&!u.facts.includes(' calls []'));
-  for(const {u,i} of calls)add(out,'p','['+(i+1)+'] '+u.symbol+' → '+u.facts.split(' calls ')[1]);
-  showEvidence(out,r.evidence);
-});
+const thread=select('#conversation');
+const promptBox=select('#chat textarea');
+const statusLine=select('#status');
+function resetView(){
+  thread.replaceChildren();
+  promptBox.value='';
+}
+function busy(value){
+  for(const button of document.querySelectorAll('#chat button,#project button,#clear,#import button'))button.disabled=value;
+  promptBox.disabled=value;
+}
+async function request(path,body,method='POST'){
+  const response=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(method==='DELETE'&&response.ok)return;
+  const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'Request failed ('+response.status+')');
+  return data;
+}
+async function workspace(){
+  try{
+    const info=await request('chat',null,'GET');
+    statusLine.textContent=(info.declarations?info.declarations+' indexed declarations':'No project imported')+' · Reader target '+info.database;
+    const examples=select('#suggestions');
+    examples.replaceChildren();
+    const suggestions=['How does this project work?','Which tables are used?'];
+    if(info.tables.length){
+      const table=info.tables[0];
+      suggestions.push('Where is '+table+' used and show me 5 rows from '+table);
+    }
+    for(const question of suggestions)add(examples,'button',question).onclick=()=>{promptBox.value=question;promptBox.focus()};
+  }catch(error){statusLine.textContent=error.message;}
+}
+select('#project').onsubmit=async event=>{
+  event.preventDefault();
+  busy(true);statusLine.textContent='Reading Java files and building the index…';
+  try{
+    await request('source/import',{path:select('#project input').value.trim()});
+    resetView();
+    select('#source article').replaceChildren();
+    await workspace();
+  }catch(error){statusLine.textContent=error.message;}
+  finally{busy(false);}
+};
+select('#clear').onclick=async()=>{
+  try{await request('chat',null,'DELETE');resetView();await workspace();}
+  catch(error){statusLine.textContent=error.message;}
+};
+promptBox.onkeydown=event=>{
+  if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();select('#chat').requestSubmit();}
+};
+select('#chat').onsubmit=async event=>{
+  event.preventDefault();
+  const question=promptBox.value.trim();
+  if(!question)return;
+  busy(true);
+  add(thread,'div',question,'question');
+  const turn=add(thread,'article','Reading the project and checking your request…');
+  turn.scrollIntoView({block:'nearest'});
+  try{
+    const reply=await request('chat',{question});
+    turn.replaceChildren();
+    if(reply.answer){
+      add(turn,'small','DEVINTEL');
+      add(turn,'p',reply.answer);
+    }
+    reply.warnings.forEach(message=>add(turn,'p',message,'error'));
+    if(reply.data){
+      add(turn,'h3',reply.database);
+      showResult(turn,reply.data);
+    }
+    if(reply.evidence.length){
+      const refs=add(turn,'details');
+      add(refs,'summary','Source references ('+reply.evidence.length+')');
+      showEvidence(refs,reply.evidence);
+    }
+    promptBox.value='';
+  }catch(error){turn.replaceChildren();add(turn,'p',error.message,'error');}
+  finally{busy(false);turn.scrollIntoView({block:'start'});}
+};
+workspace();

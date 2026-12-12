@@ -1,6 +1,18 @@
 # DevIntel
 
-Explore a Java codebase and query a PostgreSQL database from one local Spring Boot application. Find the method behind a REST endpoint, check its SQL, then look up real records using a restricted database role.
+Import a Java project once in **Ask DevIntel**. In the same conversation you can ask how it works, look up PostgreSQL records, and compare the results with source files. The reader account and allowed tables are configured by the person running the app. Cloning a repository grants no database access.
+
+## Start with one prompt
+
+With the sample database configured below, import `src/test/java/devintel/example`. Send these messages in order.
+
+1. “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”
+2. “Give me data of this table”
+3. “How does this project work?”
+
+Expand **Source references** to check the Java. Use **New chat** to forget the previous topic while keeping the project. A new import replaces the index for all tabs. If several tables are in scope, name the one you want. The project overview uses production Java first. The index includes Java tests as well.
+
+For a different project, set SOURCE_ROOT and the TARGET variables below, restart the app, and import `.` to read the authorized folder. You can also paste a GitHub repository URL. The private browser review of Petclinic is a static example. Use this application for live questions.
 
 **Stack** · Java 21 JDK, Maven, Spring Boot, Spring AI, Ollama, PostgreSQL, Spring Data JPA and JDBC. Spring Boot serves plain HTML, CSS and JavaScript.
 
@@ -29,6 +41,17 @@ java -Xmx1536m -jar target/devintel-1.0.0.jar
 ```
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080). The live tests require the supplied databases and Ollama and replace the current source index. Run `mvn test` for isolated tests or `mvn spring-boot:run` to start directly. Set EMBEDDINGS to false for faster keyword and graph retrieval. Start with the 3B model on a 16 GB laptop. GPU use depends on Ollama and the driver. Check `ollama ps`.
+
+## Chat API
+
+POST a JSON question to `/api/chat`. Keep the session cookie for follow-ups. GET shows the active index size, candidate table names and configured database. DELETE clears the previous topic. Credentials stay in the environment.
+
+```powershell
+$api = 'http://127.0.0.1:8080/api'
+Invoke-RestMethod "$api/source/import" -Method Post -ContentType application/json -Body '{"path":"src/test/java/devintel/example"}'
+Invoke-RestMethod "$api/chat" -Method Post -SessionVariable chat -ContentType application/json -Body '{"question":"Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245"}' | ConvertTo-Json -Depth 6
+Invoke-RestMethod "$api/chat" -Method Post -WebSession $chat -ContentType application/json -Body '{"question":"Give me data of this table"}'
+```
 
 ## Five-minute demo
 

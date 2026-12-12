@@ -66,7 +66,10 @@ Schema and foreign keys:
     if (analytic.isPresent()) return dao.execute(analytic.get());
     String prompt = RULES + schema.describe();
 
-    QueryPlan plan = explicitGrouping(question).orElseGet(() -> parse(model.ask(prompt, question)));
+    QueryPlan plan =
+        directRead(question, schema)
+            .or(() -> explicitGrouping(question))
+            .orElseGet(() -> parse(model.ask(prompt, question)));
     if (plan.ambiguity() != null) throw new Problem("Clarify your request. " + plan.ambiguity());
     if (plan.preview() != null) {
       String preview = plan.preview().strip().replaceFirst(";$", "");
@@ -104,6 +107,43 @@ Schema and foreign keys:
         throw new Problem("The plan omitted requested table " + name + ".");
     }
     return dao.execute(compiler.compile(schema, plan.groundEquality(question)));
+  }
+
+  // Resolve explicit table reads without asking a small model to reproduce identifiers or IDs.
+  private Optional<QueryPlan> directRead(String question, Catalog catalog) {
+    var match =
+        Pattern.compile(
+                "(?i)^(?:(?:can you|please|now|also|then)"
+                    + " )*(?:give|show|fetch|get|list|display|retrieve|read|return|pull) (?:me"
+                    + " )?(?:all )?(?:the )?(?:(?:rows|records|entries|data|details)"
+                    + " )?(?:(?:from|of|in|for) )?(?:the )?(?:table )?([a-z_][a-z0-9_]*)(?:"
+                    + " table)?(?: (?:where |with |for )?([a-z_][a-z0-9_]*)\\s*(?:is"
+                    + " |=\\s*)?([0-9]+))?[.?]?$")
+            .matcher(question.strip());
+    if (!match.matches()) return Optional.empty();
+    String table = match.group(1);
+    if (catalog.tables().keySet().stream().noneMatch(table::equalsIgnoreCase))
+      return Optional.empty();
+    List<QueryPlan.Filter> filters =
+        match.group(2) == null
+            ? List.of()
+            : List.of(new QueryPlan.Filter(match.group(2), "=", match.group(3)));
+    return Optional.of(
+        new QueryPlan(
+            List.of(table),
+            List.of(),
+            filters,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null));
   }
 
   // An explicit grouping in the question takes priority over a small model's interpretation.

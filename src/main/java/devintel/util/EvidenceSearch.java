@@ -83,6 +83,9 @@ public class EvidenceSearch {
       }
       if (!terms.isEmpty() && vector != null && u.embedding != null)
         score += 5 * Math.max(0, similarity(vector, u.embedding) - 0.3);
+      if (u.path.contains("src/test/") && !question.toLowerCase(Locale.ROOT).contains("test"))
+        score *= 0.15;
+      if (normalize(question).contains(symbol) && u.symbol.contains(".")) score += 35;
       ranks.put(u, score);
     }
     Comparator<SourceUnit> best =

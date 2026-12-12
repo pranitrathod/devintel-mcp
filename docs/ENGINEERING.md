@@ -78,3 +78,17 @@ Expected row **node-245, 123**.
 | Indexing fails | Verify path, file limits, syntax, GitHub permissions and embedding service |
 
 This is a local workstation tool. Do not expose it as a shared service. Use only reviewed views and trusted PostgreSQL types. The application does not audit database-side view definitions or role membership chains. Restrict the account at the database level and keep secrets out of prompts and source files.
+
+## One project conversation
+
+ChatController exposes /api/chat. ProjectChatImpl loads the indexed declarations and builds ProjectContext. It collects explicit JPA mappings and SQL candidates, keeps production code ahead of tests, and selects entry points and annotated types for overview questions. This differs from sending every file to a small model. Only a limited set of excerpts fits into the context.
+
+ChatIntent splits common read and explanation clauses. It uses explicit language rules for routing, so unfamiliar phrasing can require a rewording. General reads use the existing schema-aware planner. Straightforward table reads and numeric equalities use Java directly. Both paths go through the SQL compiler and the restricted JDBC account. Rows are rendered separately and never passed back into the model. The model summary is an interpretation. Expand the retrieved snippets before relying on it.
+
+The HTTP session remembers the last question, associated tables and an explicit numeric primary-key filter. A related request such as “Show his pets” after “Show owners where id = 3” requires a single matching foreign key from pets to owners. No result rows are cached in the session. A new import invalidates the old topic on the next request. This is short follow-up context, not permanent conversation memory.
+
+### Reproduce the Petclinic check
+
+Use the public spring-projects/spring-petclinic repository at commit 1a87d2987d2cb7bd4247859db286b068cad1c40c. Create a separate petclinic database, review and load its src/main/resources/db/postgres/schema.sql and data.sql as an administrator, then grant a dedicated reader schema USAGE and SELECT on the seven sample tables. Use the actual folder name in your checkout. Set TARGET_DB to petclinic, TARGET_SCHEMA to public and TARGET_TABLES to owners,pets,types,visits,vets,specialties,vet_specialties. Set the reader credentials and SOURCE_ROOT to the checkout directory. Start DevIntel without running the asset fixture tests against this database.
+
+Import the folder, then ask “Explain how OwnerController.processCreationForm saves owners and show me data from owners where id = 3”. Follow with “Show his pets”. The fixture data contains Rosy and Jewel. This describes an association in the current records. Identifying the API that originally wrote a specific row would require audit history.

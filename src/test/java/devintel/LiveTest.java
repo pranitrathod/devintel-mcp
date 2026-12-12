@@ -107,4 +107,27 @@ class LiveTest {
     assertTrue(duplicates.count() > 0);
     assertTrue(duplicates.rows().stream().allMatch(row -> row.get("metric").equals(2L)));
   }
+
+  @Autowired ProjectChat chat;
+
+  @Test
+  void projectConversation() {
+    source.index("src/test/java/devintel/example");
+    var session = new org.springframework.mock.web.MockHttpSession();
+    var answer =
+        chat.ask(
+            "Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245", session);
+    assertTrue(answer.warnings().isEmpty(), answer.warnings().toString());
+    assertTrue(answer.evidence().stream().anyMatch(u -> u.symbol.equals("OrderDao.lookup")));
+    assertEquals("node-245", answer.data().rows().getFirst().get("asset_name"));
+    assertTrue(answer.answer().contains("Source evidence"));
+    assertEquals(100, chat.ask("Give me data of this table", session).data().count());
+    assertThrows(
+        Problem.class,
+        () ->
+            chat.ask(
+                "Give me data of this table", new org.springframework.mock.web.MockHttpSession()));
+    source.index("src/test/java/devintel/example");
+    assertThrows(Problem.class, () -> chat.ask("Give me data of this table", session));
+  }
 }

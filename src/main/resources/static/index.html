@@ -9,7 +9,16 @@
 <header><strong><i>di</i> DevIntel</strong><span>Local workspace</span></header>
 <nav aria-label="Tools"></nav>
 <main>
-<section id="source">
+<section id="ask">
+<small>PROJECT CHAT</small><h1>Ask DevIntel</h1>
+<p>Import a Java project once. Ask how it works, request records from the connected database, or do both together.</p>
+<form id="project"><input name="path" aria-label="Project folder or GitHub URL" placeholder="Local project folder or https://github.com/owner/repo" required><button>Import project</button></form>
+<div class="context"><span id="status" role="status">Checking workspace…</span><button id="clear" type="button">New chat</button></div>
+<div id="conversation" aria-live="polite"></div>
+<div id="suggestions"></div>
+<form id="chat"><textarea name="question" maxlength="1000" aria-label="Ask about code or records" placeholder="How does this project work?" required></textarea><button>Send</button></form>
+</section>
+<section id="source" hidden>
 <small>01 &nbsp; / &nbsp; JAVA INDEX</small><h1>Source Code Explorer</h1>
 <p>Index a folder under SOURCE_ROOT or a GitHub URL. Each successful import replaces the current index.</p>
 <form id="import"><input aria-label="Project location" name="path" value="src/test/java/devintel/example" required><button>Import project</button></form>
@@ -21,11 +30,6 @@
 <small>02 &nbsp; / &nbsp; POSTGRESQL</small><h1>Database Explorer</h1>
 <p>Inspect the allowed tables, views and foreign keys for the configured reader.</p>
 <form id="schema"><button>Connect &amp; refresh</button></form><article></article>
-</section>
-<section id="ask" hidden>
-<small>03 &nbsp; / &nbsp; LOCAL MODEL</small><h1>Ask DevIntel</h1>
-<p>Ask about the indexed Java project. Expand a citation to check the original lines.</p>
-<form id="explain"><textarea aria-label="Code question" name="question" required>Trace getOrder to SQL</textarea><button>Ask about code</button></form><article></article>
 </section>
 <section id="sql" hidden>
 <small>04 &nbsp; / &nbsp; READ ONLY</small><h1>SQL Workspace</h1>
