@@ -1,7 +1,12 @@
 package io.devintel.aigateway;
+
+import io.devintel.aigateway.analysis.Correlation;
+import io.devintel.aigateway.analysis.IncidentAnalyzer;
+import io.devintel.aigateway.demo.Replay;
+
 import static org.junit.jupiter.api.Assertions.*;
-import static io.devintel.aigateway.Correlation.*;
-import static io.devintel.aigateway.IncidentAnalyzer.*;
+import static io.devintel.aigateway.dto.CaseDtos.*;
+import static io.devintel.aigateway.dto.IncidentDtos.*;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;

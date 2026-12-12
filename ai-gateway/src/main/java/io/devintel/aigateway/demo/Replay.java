@@ -1,13 +1,18 @@
-package io.devintel.aigateway;
+package io.devintel.aigateway.demo;
+
+import io.devintel.aigateway.analysis.Correlation;
 
 import java.time.Instant;
 import java.util.*;
-import static io.devintel.aigateway.Correlation.*;
-import static io.devintel.aigateway.IncidentAnalyzer.*;
-import static io.devintel.aigateway.IncidentAnalyzer.Kind.*;
+import static io.devintel.aigateway.dto.CaseDtos.*;
+import static io.devintel.aigateway.dto.IncidentDtos.*;
+import static io.devintel.aigateway.dto.IncidentDtos.Kind.*;
 
-final class Replay {
-    static List<Case> cases(Correlation engine){
+/** Explicitly synthetic demo scenarios, not live production telemetry. */
+public final class Replay {
+    private Replay() {}
+
+    public static List<Case> cases(Correlation engine){
         return List.of(
             scenario(engine,"INC-1042","2026-12-12T03:30:00Z","orders","postgres","Pool utilization 100%, pending connections 24",
                 "HikariPool connection is not available",new int[]{85,76,95,71,120,99,105,160,190,350,290,540,780,690,1150,1460,1080,1610,1840,1420,1640,1270,1410,980,740,810,525,410,290,256}),

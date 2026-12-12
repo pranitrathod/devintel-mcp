@@ -1,4 +1,4 @@
-package io.devintel.aigateway;
+package io.devintel.aigateway.exception;
 
 import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;

@@ -52,12 +52,12 @@ The source uses Java records for several DTOs. Some incident/chat endpoints stil
 | Business interface and transactions | [KnowledgeService](../knowledge-service/src/main/java/io/devintel/knowledgeservice/service/KnowledgeService.java), [KnowledgeServiceImpl](../knowledge-service/src/main/java/io/devintel/knowledgeservice/service/impl/KnowledgeServiceImpl.java) |
 | SQL and persistence | [KnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/KnowledgeDao.java), [JpaKnowledgeDao](../knowledge-service/src/main/java/io/devintel/knowledgeservice/dao/JpaKnowledgeDao.java) |
 | Producer, consumer, retry | [Kafka producer and consumer](../knowledge-service/src/main/java/io/devintel/knowledgeservice/kafka) |
-| HTTP error handling | [GlobalExceptionHandler](../knowledge-service/src/main/java/io/devintel/knowledgeservice/exception/GlobalExceptionHandler.java), [ApiExceptionHandler](../ai-gateway/src/main/java/io/devintel/aigateway/ApiExceptionHandler.java) |
+| HTTP error handling | [GlobalExceptionHandler](../knowledge-service/src/main/java/io/devintel/knowledgeservice/exception/GlobalExceptionHandler.java), [ApiExceptionHandler](../ai-gateway/src/main/java/io/devintel/aigateway/exception/ApiExceptionHandler.java) |
 | Live monitoring | [Telemetry package](../ai-gateway/src/main/java/io/devintel/aigateway/telemetry) |
-| Incident rules and impact | [IncidentAnalyzer](../ai-gateway/src/main/java/io/devintel/aigateway/IncidentAnalyzer.java), [Correlation](../ai-gateway/src/main/java/io/devintel/aigateway/Correlation.java) |
-| Incident history and reports | [CaseServiceImpl](../ai-gateway/src/main/java/io/devintel/aigateway/CaseServiceImpl.java), [CaseStore](../ai-gateway/src/main/java/io/devintel/aigateway/CaseStore.java) |
-| Java code understanding | [CodeGraph](../ai-gateway/src/main/java/io/devintel/aigateway/CodeGraph.java), [JavaEvidence](../ai-gateway/src/main/java/io/devintel/aigateway/JavaEvidence.java), [CodeAssistant](../ai-gateway/src/main/java/io/devintel/aigateway/CodeAssistant.java) |
-| RAG orchestration | [RunbookService](../ai-gateway/src/main/java/io/devintel/aigateway/RunbookService.java), [MCP server module](../mcp-server) |
+| Incident rules and impact | [IncidentAnalyzer](../ai-gateway/src/main/java/io/devintel/aigateway/analysis/IncidentAnalyzer.java), [Correlation](../ai-gateway/src/main/java/io/devintel/aigateway/analysis/Correlation.java) |
+| Incident history and reports | [CaseServiceImpl](../ai-gateway/src/main/java/io/devintel/aigateway/service/impl/CaseServiceImpl.java), [CaseStore](../ai-gateway/src/main/java/io/devintel/aigateway/repository/CaseStore.java) |
+| Java code understanding | [CodeGraph](../ai-gateway/src/main/java/io/devintel/aigateway/analysis/CodeGraph.java), [JavaEvidence](../ai-gateway/src/main/java/io/devintel/aigateway/analysis/JavaEvidence.java), [CodeAssistant](../ai-gateway/src/main/java/io/devintel/aigateway/controller/CodeAssistantController.java) |
+| RAG orchestration | [RunbookService](../ai-gateway/src/main/java/io/devintel/aigateway/service/RunbookService.java), [MCP server module](../mcp-server) |
 | Tests | [Gateway tests](../ai-gateway/src/test), [Knowledge tests](../knowledge-service/src/test), [CI](../.github/workflows/ci.yml) |
 
 ## Spring Data JPA persistence

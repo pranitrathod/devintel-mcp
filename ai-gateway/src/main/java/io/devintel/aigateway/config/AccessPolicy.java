@@ -1,4 +1,4 @@
-package io.devintel.aigateway;
+package io.devintel.aigateway.config;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
@@ -10,13 +10,18 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
-class AccessPolicy extends OncePerRequestFilter {
+public class AccessPolicy extends OncePerRequestFilter {
     private final String token;
-    final boolean demo;
-    AccessPolicy(@Value("${devintel.token:}") String token,@Value("${devintel.demo:false}") boolean demo){
+    private final boolean demo;
+    public AccessPolicy(@Value("${devintel.token:}") String token,@Value("${devintel.demo:false}") boolean demo){
         this.token=token; this.demo=demo;
     }
-    @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)
+    public boolean isDemo() {
+        return demo;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)
         throws IOException,ServletException {
         res.setHeader("X-Content-Type-Options","nosniff");
         res.setHeader("X-Frame-Options","DENY");

@@ -1,4 +1,4 @@
-package io.devintel.aigateway;
+package io.devintel.aigateway.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -7,14 +7,14 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /** Decode the MCP text envelope and retain only typed search hits. */
-record RunbookEvidence(List<Hit> hits) {
-    record Hit(UUID documentId, int chunk, String title, String text, double similarity) {
+public record RunbookEvidence(List<Hit> hits) {
+    public record Hit(UUID documentId, int chunk, String title, String text, double similarity) {
         String ref(){return documentId+"#"+chunk;}
     }
     private static final ObjectMapper JSON=new ObjectMapper();
     private static final Pattern CITATION=Pattern.compile("\\[([^\\]\\s]{1,80}#\\d+)\\]");
 
-    static RunbookEvidence parse(String raw) {
+    public static RunbookEvidence parse(String raw) {
         try {
             List<Hit> hits=new ArrayList<>();
             JsonNode outer=JSON.readTree(raw);
@@ -32,11 +32,11 @@ record RunbookEvidence(List<Hit> hits) {
         } catch(IOException ex){throw new IllegalArgumentException("Unreadable search evidence",ex);}
     }
 
-    String sources(){
+    public String sources(){
         return String.join("\n\n",hits.stream().map(h->"["+h.ref()+"] "+h.title()+"\n"+h.text()).toList());
     }
 
-    String audit(String draft) {
+    public String audit(String draft) {
         var cited=CITATION.matcher(draft).results().map(m->m.group(1)).distinct().toList();
         if(cited.isEmpty())return "No verifiable runbook citations. Review all claims against the evidence.";
         var known=hits.stream().map(Hit::ref).toList();

@@ -1,20 +1,12 @@
-package io.devintel.aigateway;
+package io.devintel.aigateway.analysis;
 
-import java.time.Instant;
+import io.devintel.aigateway.service.IncidentService;
+import static io.devintel.aigateway.dto.IncidentDtos.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
 
 @Service
-class IncidentAnalyzer {
-    enum Kind { LOG, METRIC, DEPLOYMENT, TRACE }
-    record Event(@jakarta.validation.constraints.NotNull Instant time,
-                 @jakarta.validation.constraints.NotNull Kind kind,
-                 @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=100) String service,
-                 @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=2000) String message) {}
-    record Evidence(int id, Instant time, Kind kind, String service, String message) {}
-    record Hypothesis(String cause, int signalTypes, List<Integer> evidenceIds, String nextCheck) {}
-    record Investigation(List<Evidence> timeline, List<Hypothesis> hypotheses, List<String> observedServices,
-                         List<Integer> deploymentIds, String assessment) {}
+public class IncidentAnalyzer implements IncidentService {
     private record Rule(String cause, List<String> signatures, String nextCheck) {}
     private static final List<Rule> RULES = List.of(
         new Rule("Database connection pool pressure", List.of("connection is not available", "connection pool exhausted", "hikaripool", "pool utilization", "pending connections"), "Check active versus maximum connections, slow queries, and connection leaks."),
@@ -24,7 +16,8 @@ class IncidentAnalyzer {
         new Rule("Database lock contention", List.of("deadlock detected", "lock wait timeout", "ora-00060", "blocked transaction"), "Inspect blocking transactions, lock order and transaction duration.")
     );
 
-    Investigation investigate(List<Event> events) {
+    @Override
+    public Investigation investigate(List<Event> events) {
         if (events == null || events.isEmpty() || events.size() > 100)
             throw new IllegalArgumentException("Provide 1 to 100 events.");
         var timeline = new ArrayList<Evidence>();
@@ -38,6 +31,7 @@ class IncidentAnalyzer {
         }
         timeline.sort(Comparator.comparing(Evidence::time).thenComparingInt(Evidence::id));
         var hypotheses = new ArrayList<Hypothesis>();
+        // A hypothesis is a matching signal pattern, not a proven cause.
         for (Rule rule : RULES) {
             var hits = timeline.stream().filter(e -> e.kind() != Kind.DEPLOYMENT)
                 .filter(e -> rule.signatures().stream().anyMatch(s -> e.message().toLowerCase(Locale.ROOT).contains(s))).toList();

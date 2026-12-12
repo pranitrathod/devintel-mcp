@@ -52,6 +52,8 @@ Upload flow: controller → service → DAO → JPA repository → PostgreSQL. D
 
 API requests use Bean Validation and centralized RFC 9457 ProblemDetail errors with stable codes, field errors and request IDs. See [API error contract](docs/API-ERRORS.md).
 
+The [AI Gateway](ai-gateway/src/main/java/io/devintel/aigateway) follows the same layered style: controllers, DTOs, services, Redis repository, Java analysis, MCP/GitHub clients, configuration and exceptions. See the [gateway code map](ai-gateway/README.md).
+
 ## Run locally
 
 Clone the latest feature branch and follow [local setup](docs/LOCAL-SETUP.md) to start Docker, download Ollama models and generate the analyst token.

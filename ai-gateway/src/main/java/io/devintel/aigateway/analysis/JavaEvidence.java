@@ -1,4 +1,7 @@
-package io.devintel.aigateway;
+package io.devintel.aigateway.analysis;
+
+import io.devintel.aigateway.dto.CodeGraphDtos.Access;
+import io.devintel.aigateway.dto.CodeGraphDtos.Method;
 
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.body.*;
@@ -8,8 +11,6 @@ import java.util.regex.Pattern;
 
 /** Static evidence only. Never serialize query literals or execute imported code. */
 final class JavaEvidence {
-    record Access(String operation,String target,int line) {}
-    record Method(String owner,String method,String path,int line,List<String> calls,List<String> invokes,List<Access> data) {}
     private static final Pattern SQL=Pattern.compile("(?i)\\b(delete\\s+from|insert\\s+into|merge\\s+into|update|from|join|call|exec)\\s+([a-z_][a-z0-9_.$]*)");
     private static final Set<String> JDBC=Set.of("query","update","queryForList","queryForMap","queryForObject","execute","batchUpdate","prepareStatement","prepareCall","createNativeQuery","createQuery");
 

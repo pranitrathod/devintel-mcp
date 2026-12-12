@@ -1,4 +1,6 @@
-package io.devintel.aigateway;
+package io.devintel.aigateway.analysis;
+
+import io.devintel.aigateway.dto.CodeGraphDtos.*;
 
 import com.github.javaparser.*;
 import com.github.javaparser.ast.body.*;
@@ -9,13 +11,9 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
-class CodeGraph {
-    record Source(String path,String text) {}
-    record Route(String mapping,String method,int line,List<String> calls) {}
-    record Unit(String name,String path,List<String> dependencies,List<Route> routes,List<String> methods) {}
-    record Graph(String repository,List<Unit> units,List<String> skipped,List<JavaEvidence.Method> evidence) {}
+public class CodeGraph {
 
-    Graph analyze(String repository,List<Source> files) {
+    public Graph analyze(String repository,List<Source> files) {
         var parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21));
         var index = new JavaEvidence();
         var raw = new ArrayList<Unit>();
