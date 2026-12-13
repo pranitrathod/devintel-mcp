@@ -7,6 +7,7 @@ function add(parent,tag,text,style) {
   return item;
 }
 const paths={
+  pulse:'M2 12h5l3-9 4 18 3-9h5',
   panel:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16',
   layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
   plus:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6 6 18',
@@ -59,6 +60,7 @@ function openView(id){
   });
   if(phone.matches)sidebar(false);
   window.scrollTo(0,0);
+  if(id==='incidents')refreshMonitor();
   if(id==='ask'&&thread.childElementCount)promptBox.focus();
 }
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
@@ -300,12 +302,12 @@ select('#chat').onsubmit=async event=>{
   if(!question||promptBox.disabled)return;
   if(!workspaceInfo)await workspace();
   if(!workspaceInfo)return;
-  if(!workspaceInfo.declarations){openImport();return;}
+
   busy(true);
   select('#ask').classList.add('started');
   remember(question);
   add(thread,'div',question,'question');
-  const turn=add(thread,'article','Checking your project…','pending');
+  const turn=add(thread,'article','Preparing an answer…','pending');
   turn.scrollIntoView({block:'nearest'});
   try{
     const reply=await request('chat',{question});
@@ -334,3 +336,63 @@ select('#chat').onsubmit=async event=>{
   }
 };
 workspace();
+
+function renderMonitor(snapshot){
+  if(!snapshot.demo){
+    select('.labLabel').textContent='LOCAL HTTP • 15 SECONDS BETWEEN ROUNDS';
+    select('#incidents>p').textContent='Monitoring three local health endpoints. HTTP 2xx counts as passing. A failed probe alone cannot establish the internal root cause.';
+    select('#recover').hidden=select('#reproduce').hidden=true;
+  }
+  const checks=select('#checks');
+  const findings=select('#findings');
+  const events=select('#events');
+  const time=value=>new Date(value).toLocaleTimeString();
+  const failed=snapshot.checks.filter(check=>!check.up);
+  select('#checkTime').textContent=failed.length+' failed · '+(snapshot.checks.length-failed.length)+' passed · Checked '+time(snapshot.checkedAt);
+  checks.replaceChildren();
+  findings.replaceChildren();
+  events.replaceChildren();
+  for(const check of snapshot.checks){
+    const card=add(checks,'div',null,check.up?'passed':'failed');
+    add(card,'small',check.up?'●  PASSED':'●  FAILED');
+    add(card,'strong',check.service);
+    add(card,'code',check.observation);
+    if(!check.up){
+      const report=add(findings,'div');
+      add(report,'b',check.service);
+      add(report,'p',check.cause);
+      add(report,'small','Suggested fix');
+      add(report,'p',check.fix);
+    }
+  }
+  if(!failed.length)add(findings,'p','All three checks passed. Earlier failures remain in the log.');
+  for(const event of snapshot.history){
+    const row=add(events,'div');
+    add(row,'time',time(event.time));
+    add(row,'b',event.level,event.level==='ERROR'?'failed':'passed');
+    add(row,'code',event.service+' · '+event.message);
+  }
+}
+let refreshing=false;
+async function refreshMonitor(action=''){
+  if(refreshing)return;
+  refreshing=true;
+  const buttons=[select('#recover'),select('#reproduce')];
+  buttons.forEach(button=>button.disabled=true);
+  try{
+    const snapshot=await request('incidents'+action,null,action?'POST':'GET');
+    renderMonitor(snapshot);
+  }catch(error){
+    select('#checkTime').textContent='Status unavailable. '+error.message;
+    for(const id of ['#checks','#findings','#events'])select(id).replaceChildren();
+  }finally{
+    buttons.forEach(button=>button.disabled=false);
+    refreshing=false;
+  }
+}
+select('#recover').onclick=()=>refreshMonitor('/recover');
+select('#reproduce').onclick=()=>refreshMonitor('/reproduce');
+select('#investigate').onclick=()=>fillPrompt('Which services failed? Show the RCA and recommended fixes.');
+setInterval(()=>{
+  if(!document.hidden&&!select('#incidents').hidden)refreshMonitor();
+},5000);

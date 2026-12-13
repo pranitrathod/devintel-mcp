@@ -2,6 +2,23 @@
 
 Import a Java project once in **Ask DevIntel**. In the same conversation you can ask how it works, look up PostgreSQL records, and compare the results with source files. The reader account and allowed tables are configured by the person running the app. Cloning a repository grants no database access.
 
+## Incident monitor and general chat
+
+Open **Incident monitor** without importing a project. The demo runs three in-process checks every 15 seconds. Payment validates an invalid currency, Inventory requests five units when three are available, and Catalog finds its SKU. Choose **Apply demo fixes** to retry with INR and two units. **Reproduce failures** restores the bad inputs. These are controlled transactions. No production data changes.
+
+Ask “Which services failed? Show logs and RCA” in **Ask DevIntel**. The monitor uses the check results and deterministic explanations. The server logs transitions and retains the last 60 events in memory until restart. Read them with `GET /api/incidents`. Demo controls use `POST /api/incidents/recover` and `POST /api/incidents/reproduce`.
+
+For real checks, configure three authorized loopback GET health endpoints in PowerShell before startup. Substitute the actual names and ports. The following example starts no additional services.
+
+```powershell
+$env:MONITOR_ENDPOINTS='Payment=http://localhost:8081/health,Inventory=http://localhost:8082/health,Catalog=http://localhost:8083/health'
+mvn spring-boot:run
+```
+
+The app accepts HTTP 2xx as a pass and logs status codes or connection errors. Choose endpoints that signal failures with non-2xx codes. Response bodies are ignored. The app cannot establish internal causes or repair remote services from these signals. Demo controls are disabled in this mode. To restore the demo, stop the app, run `Remove-Item Env:MONITOR_ENDPOINTS` and restart.
+
+General questions use local Ollama. Try “What is a deadlock?” Use `General:` or `Code:` to override automatic routing. General answers have no project evidence or browsing. For current weather ask “Weather in Mumbai”. Only use a public city name. That lookup sends the city and coordinates to [Open-Meteo](https://open-meteo.com/) and uses the first location match. Check the returned location and UTC timestamp.
+
 ## Start with one prompt
 
 With the sample database configured below, import `src/test/java/devintel/example`. Send these messages in order.

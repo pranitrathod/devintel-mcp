@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DevIntel · Project chat</title>
+<title>DevIntel · Ask DevIntel</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
 <script defer src="stack.js"></script>
@@ -18,7 +18,8 @@
   <button class="link" data-import data-icon="folderPlus">Import project</button>
   <h2>Workspace</h2>
   <nav aria-label="Tools">
-    <button data-view="ask" data-icon="chat" aria-current="page">Project chat</button>
+    <button data-view="ask" data-icon="chat" aria-current="page">Ask DevIntel</button>
+    <button data-view="incidents" data-icon="pulse">Incident monitor</button>
     <button data-view="source" data-icon="code">Source explorer</button>
     <button data-view="database" data-icon="database">Database explorer</button>
     <button data-view="sql" data-icon="terminal">SQL workspace</button>
@@ -32,7 +33,7 @@
 <main>
   <header>
     <button class="icon" id="menu" aria-label="Open sidebar" data-icon="panel"></button>
-    <span data-icon="layers" class="crumb"></span><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Project chat</b>
+    <span data-icon="layers" class="crumb"></span><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Ask DevIntel</b>
     <span id="health" role="status">Checking</span>
     <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
   </header>
@@ -40,12 +41,12 @@
     <div id="welcome">
       <canvas id="stack" width="1600" height="440" aria-hidden="true"></canvas>
       <h1>Ask <span>DevIntel</span></h1>
-      <p>Explore your codebase, trace API flows, and query your database.</p>
+      <p>Ask a question, explore code, or investigate a failed check.</p>
     </div>
     <div id="conversation" aria-live="polite"></div>
     <div id="composer">
       <form id="chat">
-        <textarea name="question" maxlength="1000" aria-label="Ask about code or records" placeholder="Ask anything about your project…" required></textarea>
+        <textarea name="question" maxlength="1000" aria-label="Ask DevIntel" placeholder="Ask anything, e.g. “Which services failed?”" required></textarea>
         <div class="tools">
           <button class="icon" type="button" data-import data-icon="plus" aria-label="Import project"></button>
           <button id="scope" data-icon="folder" type="button" data-import><span id="scopeName">Choose project</span><span data-icon="down"></span></button>
@@ -54,8 +55,25 @@
         </div>
       </form>
       <div id="suggestions"></div>
-      <div class="note" data-icon="lock">Local inference <span>·</span> Read-only database access</div>
+      <div class="note" data-icon="lock">Local AI <span>·</span> Weather uses Open-Meteo</div>
     </div>
+  </section>
+  <section class="tool" id="incidents" hidden>
+    <div class="labLabel">LOCAL DEMO &nbsp; / &nbsp; 15 SECOND INTERVAL</div>
+    <h1>Incident monitor</h1>
+    <p>Three transaction checks run inside DevIntel. A failed check means the operation failed. It does not measure server uptime.</p>
+    <div class="labBar">
+      <button id="recover" class="primary" data-icon="play">Apply demo fixes</button>
+      <button id="reproduce" class="secondary" data-icon="refresh">Reproduce failures</button>
+      <button id="investigate" class="secondary" data-icon="chat">Ask about RCA</button>
+    </div>
+    <p id="checkTime" role="status"></p>
+    <div id="checks"></div>
+    <h3>Failure analysis</h3>
+    <div id="findings"></div>
+    <h3>Event log</h3>
+    <p>State changes only · Latest first · Cleared on server restart</p>
+    <div id="events"></div>
   </section>
   <section id="source" class="tool" hidden>
     <span class="tile" data-icon="code"></span><h1>Source explorer</h1>
@@ -91,6 +109,8 @@
 <dialog id="guide" aria-labelledby="guide-title">
   <button class="icon close" data-icon="close" aria-label="Close"></button>
   <h3 id="guide-title">Quick guide</h3>
+  <p>Ask about a failed service or open Incident monitor to replay the local demo. Use “Code: …” to search imported source or “General: …” for a local model answer.</p>
+  <p>“Weather in Mumbai” sends a city name and coordinates to Open-Meteo for current conditions.</p>
   <p>Import a project, then ask about code or data in the same message. The database connection comes from your server settings. Importing a repository leaves it unchanged.</p>
   <p>For the built-in demo, import the sample order project and ask “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”.</p>
   <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K for a new chat. Recent prompts stay in this tab until you clear the chat or reload.</p>

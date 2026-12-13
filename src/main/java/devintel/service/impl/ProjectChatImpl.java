@@ -26,6 +26,8 @@ public class ProjectChatImpl implements ProjectChat {
   private final AssetDao reader;
   private final SqlService sql;
   private final Target target;
+  private final IncidentMonitor monitor;
+  private final WeatherService weather;
 
   private record Topic(
       long revision, String question, List<String> tables, String key, String value) {}
@@ -36,7 +38,11 @@ public class ProjectChatImpl implements ProjectChat {
       LocalModel model,
       AssetDao reader,
       SqlService sql,
-      Target target) {
+      Target target,
+      IncidentMonitor monitor,
+      WeatherService weather) {
+    this.monitor = monitor;
+    this.weather = weather;
     this.repository = repository;
     this.search = search;
     this.model = model;
@@ -53,11 +59,36 @@ public class ProjectChatImpl implements ProjectChat {
 
   public ChatReply ask(String question, HttpSession session) {
     var units = repository.findAll();
-    if (units.isEmpty()) throw new Problem("Import a Java project before starting a conversation.");
     var project = new ProjectContext(units);
     var prior = (Topic) session.getAttribute(KEY);
     var last = prior != null && prior.revision() == project.revision ? prior : null;
-    var intent = ChatIntent.parse(question);
+    var route = ChatRoute.choose(question, units, last != null);
+    if (route == ChatRoute.GENERAL
+        && !question.regionMatches(true, 0, "general:", 0, 8)
+        && !project.mentioned(question, target.tables).isEmpty()) route = ChatRoute.PROJECT;
+    if (Boolean.TRUE.equals(session.getAttribute("incidentTopic"))
+        && question.matches(
+            "(?i)(how (can (we|i)|to|do (we|i)) fix (it|this|them)|what (went wrong|can be"
+                + " fixed)|show (me )?(the )?logs|why|what failed)[?.! ]*"))
+      route = ChatRoute.INCIDENT;
+    session.setAttribute("incidentTopic", route == ChatRoute.INCIDENT);
+    if (route == ChatRoute.INCIDENT) return plain(monitor.report(question));
+    if (route == ChatRoute.WEATHER) return plain(weather.current(question));
+    if (route == ChatRoute.GENERAL) {
+      String reply =
+          model.ask(
+              "Answer general questions clearly and briefly. You are a local model without live"
+                  + " data, source code, incident reports or database access in this mode. Never"
+                  + " invent current facts or project details. For workspace questions suggest the"
+                  + " Code: prefix.",
+              question.replaceFirst("(?i)^general: *", ""));
+      return plain("General answer • Local Ollama\n" + reply);
+    }
+    boolean sourceOnly = question.regionMatches(true, 0, "code:", 0, 5);
+    if (sourceOnly) question = question.substring(5).strip();
+    var intent = sourceOnly ? new ChatIntent(question, null) : ChatIntent.parse(question);
+    if (units.isEmpty() && intent.code() != null)
+      throw new Problem("Import a Java project to inspect its source code.");
     var names = project.mentioned(question, project.tables());
     String code = intent.code();
     if (code != null
@@ -184,6 +215,10 @@ public class ProjectChatImpl implements ProjectChat {
         KEY, new Topic(project.revision, question, List.copyOf(names), key, value));
     return new ChatReply(
         answer, citations, data, target.database + "." + target.schema, names, warnings);
+  }
+
+  private ChatReply plain(String text) {
+    return new ChatReply(text, List.of(), null, "", List.of(), List.of());
   }
 
   private String quote(String identifier) {
