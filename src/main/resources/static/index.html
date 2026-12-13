@@ -3,71 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DevIntel · Overview</title>
+<title>DevIntel · Ask DevIntel</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
-<script defer src="landscape.js"></script>
+<script defer src="stack.js"></script>
 </head>
 <body>
-<header>
-  <div class="wrap bar">
-    <a class="brand" href="#home" aria-label="DevIntel overview"><svg viewBox="0 0 40 40" aria-hidden="true"><circle fill="#ef753e" cx="25" cy="13" r="10"/><path fill="currentColor" d="M1 32 14 8l13 24H19L14 22 9 32Zm22-12 4-6 12 18h-9Z"/></svg>DevIntel</a>
-    <nav aria-label="Workspace">
-      <a href="#home" data-icon="grid">Overview</a>
-      <a href="#source" data-icon="code">Source</a>
-      <a href="#database" data-icon="database">Database</a>
-      <a href="#sql" data-icon="terminal">SQL</a>
-      <a href="#incidents" data-icon="pulse">Incidents<span id="badge" hidden></span></a>
-    </nav>
-    <div class="actions">
-      <button id="help" class="icon" data-icon="help" aria-label="Quick guide"></button>
-      <button id="theme" class="icon" data-icon="sun" aria-label="Change theme"></button>
-      <button class="primary" id="openAsk" data-icon="spark">Ask DevIntel</button>
-    </div>
+<div id="shade" hidden></div>
+<aside id="rail">
+  <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="#56edcc" d="m17 1 16 8-16 8L1 9Z"/><path fill="#29bdaa" d="m1 13 16 8 16-8v5l-16 8-16-8Z"/><path fill="#207f80" d="m1 22 16 8 16-8v4l-16 8-16-8Z"/></svg>DevIntel<button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
+  <button id="clear" class="primary" data-icon="plus">New chat<kbd>Ctrl K</kbd></button>
+  <h2>Project</h2>
+  <button id="active" class="project" data-import><span class="tile" data-icon="folder"></span><span class="projectLabel"><b id="projectName">Local workspace</b><small id="status">Checking index…</small></span><span data-icon="swap"></span></button>
+  <button class="link" data-import data-icon="folderPlus">Import project</button>
+  <h2>Workspace</h2>
+  <nav aria-label="Tools">
+    <button data-view="ask" data-icon="chat" aria-current="page">Ask DevIntel</button>
+    <button data-view="incidents" data-icon="pulse">Incident monitor</button>
+    <button data-view="source" data-icon="code">Source explorer</button>
+    <button data-view="database" data-icon="database">Database explorer</button>
+    <button data-view="sql" data-icon="terminal">SQL workspace</button>
+  </nav>
+  <div id="recent" hidden><h2>Recent prompts</h2><div id="history"></div></div>
+  <div class="railEnd">
+    <button class="link" id="help" data-icon="help">Quick guide</button>
+    <div class="account"><span class="tile" data-icon="laptop"></span><div><b>Local workspace</b><small id="target">PostgreSQL</small></div></div>
   </div>
-</header>
-<main class="wrap">
-  <section id="home">
-    <div class="hero">
-      <canvas id="landscape" aria-hidden="true"></canvas>
-      <div class="intro">
-        <time id="today"></time>
-        <h1 id="greeting">Welcome back.</h1>
-        <p id="brief">Checking your workspace…</p>
-        <a class="heroLink" href="#incidents">Review checks <span data-icon="right"></span></a>
-      </div>
-      <button id="motion" class="icon" aria-label="Pause landscape"></button>
+</aside>
+<main>
+  <header>
+    <button class="icon" id="menu" aria-label="Open sidebar" data-icon="panel"></button>
+    <span data-icon="layers" class="crumb"></span><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Ask DevIntel</b>
+    <span id="health" role="status">Checking</span>
+    <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
+  </header>
+  <section id="ask">
+    <div id="welcome">
+      <canvas id="stack" width="1600" height="440" aria-hidden="true"></canvas>
+      <h1>What are you<br>working <span>on?</span></h1>
+      <p id="askHint">Start with a question or pick an example below.</p>
     </div>
-    <div class="heading"><h2>Your workspace</h2><button class="secondary" data-icon="plus" data-import>Import project</button></div>
-    <div class="workcards">
-      <a href="#source" id="projectCard">
-        <span class="tile" data-icon="folder"></span>
-        <div><small>Source project</small><strong id="projectName">Choose project</strong><span id="status">Checking index…</span></div>
-        <span data-icon="arrow"></span>
-      </a>
-      <a href="#database">
-        <span class="tile" data-icon="database"></span>
-        <div><small>Database</small><strong id="target">PostgreSQL</strong><span id="dbStatus">Explore schema</span></div>
-        <span data-icon="arrow"></span>
-      </a>
-      <a href="#sql">
-        <span class="tile" data-icon="terminal"></span>
-        <div><small>SQL workspace</small><strong>Run a query</strong><span>Ask in plain English</span></div>
-        <span data-icon="arrow"></span>
-      </a>
+    <div id="conversation" aria-live="polite"></div>
+    <div id="composer">
+      <form id="chat">
+        <textarea name="question" maxlength="1000" aria-label="Ask DevIntel" placeholder="Describe a problem, paste a method name or ask for data…" required></textarea>
+        <div class="tools">
+          <button class="icon" type="button" data-import data-icon="plus" aria-label="Import project"></button>
+          <button id="scope" data-icon="folder" type="button" data-import><span id="scopeName">Choose project</span><span data-icon="down"></span></button>
+          <span class="local" data-icon="chip">Local AI</span>
+          <button class="primary" id="send" type="submit">Ask DevIntel</button>
+        </div>
+      </form>
+      <div id="suggestions"></div>
+      <div class="note" data-icon="lock">Local AI <span>·</span> Weather uses Open-Meteo</div>
     </div>
-    <div class="overview">
-      <div class="panel healthPanel">
-        <div class="panelTitle"><h2>Service health</h2><small id="mode"></small><a href="#incidents">View details <span data-icon="right"></span></a></div>
-        <div id="services"></div>
-        <div class="foot"><span id="checked" role="status"></span><button class="link" id="refresh" data-icon="refresh">Refresh</button></div>
-      </div>
-      <div class="panel activityPanel">
-        <div class="panelTitle"><h2>Recent activity</h2><span data-icon="clock"></span></div>
-        <ol id="activity"></ol>
-      </div>
-    </div>
-    <footer><span id="health" role="status">Checking</span><span>Local workspace</span></footer>
   </section>
   <section class="tool" id="incidents" hidden>
     <div class="labLabel">LOCAL DEMO &nbsp; / &nbsp; 15 SECOND INTERVAL</div>
@@ -80,7 +69,7 @@
     </div>
     <p id="checkTime" role="status"></p>
     <div id="checks"></div>
-    <h3 id="analysisTitle">Failure analysis</h3>
+    <h3>Failure analysis</h3>
     <div id="findings"></div>
     <h3>Event log</h3>
     <p>State changes only · Latest first · Cleared on server restart</p>
@@ -105,40 +94,10 @@
     <h3>Sample asset database</h3><div id="examples"></div><article></article>
   </section>
 </main>
-
-<dialog id="ask" aria-labelledby="askTitle">
-  <div class="drawerHead">
-    <h2 id="askTitle" data-icon="spark">Ask DevIntel</h2>
-    <button id="clear" class="link" data-icon="plus">New topic</button>
-    <button class="icon close" aria-label="Close assistant" data-icon="close"></button>
-  </div>
-  <div id="reading">
-    <div id="welcome">
-      <h3>Where should we start?</h3>
-      <p id="askContext"></p>
-      <div id="suggestions"></div>
-    </div>
-    <details id="recent" hidden><summary>Earlier questions</summary><div id="history"></div></details>
-    <div id="conversation" aria-live="polite"></div>
-  </div>
-  <div id="composer">
-      <form id="chat">
-        <textarea name="question" maxlength="1000" aria-label="Ask DevIntel" placeholder="What would you like to know?" required></textarea>
-        <div class="tools">
-          <button class="icon" type="button" data-import data-icon="plus" aria-label="Import project"></button>
-          <button id="scope" data-icon="folder" type="button" data-import><span id="scopeName">Choose project</span><span data-icon="down"></span></button>
-          <span class="local" data-icon="chip">Local AI</span>
-          <button class="primary" id="send" aria-label="Send" data-icon="right"></button>
-        </div>
-      </form>
-
-      <div class="note" data-icon="lock">Local AI <span>·</span> Weather uses Open-Meteo</div>
-    </div>
-</dialog>
 <dialog id="importer" aria-labelledby="import-title">
   <button class="icon close" data-icon="close" aria-label="Close"></button>
   <h3 id="import-title">Import project</h3>
-  <p>Use a GitHub repository or a directory inside your configured source root. A successful import replaces the active index and clears earlier questions.</p>
+  <p>Use a GitHub repository or a directory inside your configured source root. A successful import replaces the active index and clears this chat.</p>
   <form id="project">
     <label for="location">GitHub URL or local folder</label>
     <input id="location" name="path" maxlength="1000" required placeholder="https://github.com/owner/repository">
@@ -155,8 +114,8 @@
   <p>“Weather in Mumbai” sends a city name and coordinates to Open-Meteo for current conditions.</p>
   <p>Import a project, then ask about code or data in the same message. The database connection comes from your server settings. Importing a repository leaves it unchanged.</p>
   <p>For the built-in demo, import the sample order project and ask “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”.</p>
-  <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K to open the assistant. Recent prompts stay in this tab until you clear the chat or reload.</p>
-
+  <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K for a new chat. Recent prompts stay in this tab until you clear the chat or reload.</p>
+  <button id="motion" class="secondary" data-icon="layers">Pause animation</button>
 </dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

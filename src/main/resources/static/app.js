@@ -7,12 +7,6 @@ function add(parent,tag,text,style) {
   return item;
 }
 const paths={
-  grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
-  spark:'M10 3Q9 11 2 12Q9 13 10 21Q11 13 18 12Q11 11 10 3ZM19 2v6m-3-3h6',
-  right:'M4 12h16m-6-6 6 6-6 6',next:'m9 6 6 6-6 6',
-  clock:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v5l4 2',
-  box:'m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',
-  card:'M2 5h20v14H2ZM2 10h20m-16 5h4',pause:'M8 5v14M16 5v14',
   pulse:'M2 12h5l3-9 4 18 3-9h5',
   panel:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16',
   layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
@@ -45,34 +39,31 @@ function icon(name){
   return svg;
 }
 document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.icon)));
-const ask=select('#ask');
-let view='home';
-function navigate(){
-  const next=location.hash.slice(1);
-  view=['home','incidents','source','database','sql'].includes(next)?next:'home';
-  document.querySelectorAll('main section').forEach(page=>page.hidden=page.id!==view);
-  for(const link of document.querySelectorAll('nav a')){
-    if(link.hash==='#'+view){
-      link.setAttribute('aria-current','page');
-      document.title='DevIntel · '+link.firstChild.nextSibling.textContent;
-    }else link.removeAttribute('aria-current');
-  }
-  if(ask.open)ask.close();
-  if(view==='home'||view==='incidents')refreshMonitor();
+const phone=matchMedia('(max-width:860px)');
+function sidebar(open){
+  document.body.classList.toggle('open',phone.matches&&open);
+  document.body.classList.toggle('compact',!phone.matches&&!open);
+  select('#shade').hidden=!phone.matches||!open;
+  select('#rail').inert=phone.matches&&!open;
+}
+phone.onchange=()=>sidebar(!phone.matches);
+sidebar(!phone.matches);
+select('#menu').onclick=()=>{sidebar(true);select('#collapse').focus()};
+select('#shade').onclick=select('#collapse').onclick=()=>{sidebar(false);select('#menu').focus()};
+function openView(id){
+  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);
+  document.querySelectorAll('[data-view]').forEach(b=>{
+    if(b.dataset.view===id){
+      b.setAttribute('aria-current','page');
+      select('#page').textContent=b.textContent;
+    }else b.removeAttribute('aria-current');
+  });
+  if(phone.matches)sidebar(false);
   window.scrollTo(0,0);
+  if(id==='incidents')refreshMonitor();
+  if(id==='ask'&&thread.childElementCount)promptBox.focus();
 }
-window.addEventListener('hashchange',navigate);
-function openAsk(){
-  if(!ask.open){
-    suggest();
-    ask.showModal();
-  }
-  promptBox.focus();
-}
-select('#openAsk').onclick=openAsk;
-ask.addEventListener('click',event=>{
-  if(event.target===ask && event.clientX<ask.getBoundingClientRect().left)ask.close();
-});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
 function theme(light){
   document.documentElement.classList.toggle('light',light);
   const button=select('#theme');
@@ -81,7 +72,7 @@ function theme(light){
   button.setAttribute('aria-label',button.title);
   window.dispatchEvent(new Event('appearance'));
 }
-theme(localStorage.getItem('devintel-theme')!=='dark');
+theme(localStorage.getItem('devintel-theme')==='light');
 select('#theme').onclick=()=>{
   const light=!document.documentElement.classList.contains('light');
   localStorage.setItem('devintel-theme',light?'light':'dark');
@@ -89,7 +80,7 @@ select('#theme').onclick=()=>{
 };
 const importer=select('#importer');
 function openImport(){
-
+  if(phone.matches)sidebar(false);
   select('#importStatus').replaceChildren();
   importer.showModal();
   select('#location').focus();
@@ -122,9 +113,6 @@ function showEvidence(out,items){
     const box=add(out,'details');
     add(box,'summary','['+(i+1)+'] '+u.symbol+' · '+u.path+':'+u.firstLine+'–'+u.lastLine);
     add(box,'p',u.facts);
-    if(out===select('#source article')){
-      add(box,'button','Explain this code','secondary').onclick=()=>fillPrompt('Code: Explain '+u.symbol);
-    }
     add(box,'pre',u.body.split('\n').map((line,n)=>String(n+u.firstLine).padStart(4)+'  '+line).join('\n'));
   });
 }
@@ -171,8 +159,6 @@ function bind(id,path,display){
       if(!response.ok)throw Error(body.detail||body.error||'HTTP '+response.status);
       out.replaceChildren();
       display(out,body);
-      if(id==='schema')select('#dbStatus').textContent=Object.keys(body.tables).length+' accessible objects';
-      logAction({schema:'Refreshed database schema',search:'Searched project source',query:body.preview?'Previewed SQL':'Ran a read-only query'}[id]);
     }catch(error){
       out.replaceChildren();
       add(out,'div',error.message,'error');
@@ -201,34 +187,22 @@ async function request(path,body,method='POST'){
   return data;
 }
 let workspaceInfo;
-function suggest(){
-  const items=select('#suggestions');
-  items.replaceChildren();
-  const code=workspaceInfo?.declarations;
-  const example=workspaceInfo?.tables[0];
-  const context={
-    incidents:['pulse','Which services failed? Show logs and recommended fixes.'],
-    source:['code','How does this project work?'],
-    database:['database','Which tables are used in this project?'],
-    sql:['terminal','How does DevIntel validate SQL?']
-  };
-  select('#askContext').textContent=code?'Explore '+select('#projectName').textContent+', investigate a check or ask a general question.':'You can investigate a check now. Import a Java project to explore its code.';
-  const options=[context[view],context.incidents,code?context.source:null,code&&example?['database','Where is '+example+' used?']:null,['layers','How was DevIntel built?']];
-  const seen=new Set();
-  for(const option of options){
-    if(!option||seen.has(option[1])||(!code&&['database','code'].includes(option[0])))continue;
-    seen.add(option[1]);
-    const button=add(items,'button');
-    button.append(icon(option[0]));
-    add(button,'span',option[1]);
-    button.append(icon('right'));
-    button.onclick=()=>fillPrompt(option[1]);
-    if(seen.size===3)break;
-  }
+const shortcuts=[
+  ['layers','Understand the project','Explore the architecture','How does this project work?'],
+  ['pulse','Investigate a failure','Which checks failed and how can I fix them?','Which services failed? Show the RCA and recommended fixes.'],
+  ['database','Find a record','Look up an asset by ID','Show me all details from RM_ASSET_MASTER where asset ID is 100245.']
+];
+for(const [image,title,caption,text] of shortcuts){
+  const card=add(select('#suggestions'),'button');
+  add(card,'span',null,'tile').append(icon(image));
+  add(card,'b',title);
+  add(card,'small',caption);
+  card.append(icon('arrow'));
+  card.onclick=()=>fillPrompt(text);
 }
 function fillPrompt(text){
   if(promptBox.disabled)return;
-  openAsk();
+  openView('ask');
   promptBox.value=text;
   promptBox.focus();
   promptBox.setSelectionRange(text.length,text.length);
@@ -240,22 +214,25 @@ async function workspace(){
     const info=workspaceInfo;
     const name=info.declarations?(sessionStorage.getItem('devintel-label')||'Java project'):'Choose project';
     select('#projectName').textContent=select('#scopeName').textContent=name;
+    select('#askHint').textContent=info.declarations
+      ? 'Ask about '+name+', look up data or investigate a failure.'
+      : 'Import a project for code questions, or ask about service checks.';
     statusLine.textContent=info.declarations?info.declarations+' declarations':'No active index';
     select('#target').textContent=info.database;
-    select('#projectCard').href=info.declarations?'#source':'#import';
     health.textContent='Server online';
     health.classList.add('online');
   }catch(error){
     workspaceInfo=null;
     health.textContent='Server unavailable';
     health.classList.remove('online');
+    select('#askHint').textContent='Reconnect to the server to ask a question.';
     statusLine.textContent='Index unavailable';
     notify(error.message);
   }
 }
 function resetChat(){
   resetView();
-  ask.classList.remove('started');
+  select('#ask').classList.remove('started');
   select('#history').replaceChildren();
   select('#recent').hidden=true;
 }
@@ -273,17 +250,15 @@ select('#project').onsubmit=async event=>{
   try{
     const draft=workspaceInfo?.declarations?'':promptBox.value;
     const result=await request('source/import',{path});
-    const label=path==='src/test/java/devintel/example'?'Sample orders':path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.git$/,'');
+    const label=path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.git$/,'');
     sessionStorage.setItem('devintel-label',label&&label!=='.'?label:'Local project');
     resetChat();
     promptBox.value=draft;
     select('#source article').replaceChildren();
     select('#search input').value='';
     importer.close();
+    openView('ask');
     await workspace();
-    logAction('Indexed '+select('#projectName').textContent);
-    if(ask.open)suggest();
-    else if(view==='home')location.hash='source';
     notify(result.declarations+' declarations indexed');
   }catch(error){out.className='error';out.textContent=error.message;}
   finally{
@@ -297,17 +272,17 @@ select('#clear').onclick=async()=>{
   try{
     await request('chat',null,'DELETE');
     resetChat();
-    suggest();
+    openView('ask');
     await workspace();
   }catch(error){notify(error.message);}
   finally{busy(false);promptBox.focus();}
 };
 document.addEventListener('keydown',event=>{
   if(select('dialog[open]'))return;
-
+  if(event.key==='Escape'&&phone.matches)sidebar(false);
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){
     event.preventDefault();
-    openAsk();
+    select('#clear').click();
   }
 });
 promptBox.onkeydown=event=>{
@@ -335,13 +310,13 @@ select('#chat').onsubmit=async event=>{
   busy(true);
   select('#ask').classList.add('started');
   remember(question);
-  add(thread,'div',question,'question');
+  const heading=add(thread,'h2',question,'question');
   const turn=add(thread,'article','Preparing an answer…','pending');
   turn.scrollIntoView({block:'nearest'});
   try{
     const reply=await request('chat',{question});
     turn.replaceChildren();
-    add(turn,'small','DEVINTEL');
+    add(turn,'small',reply.evidence.length?'SOURCE ANALYSIS':reply.data?'QUERY RESULT':'DEVINTEL');
     if(reply.answer)add(turn,'p',reply.answer);
     reply.warnings.forEach(message=>add(turn,'p',message,'error'));
     if(reply.data){
@@ -353,86 +328,20 @@ select('#chat').onsubmit=async event=>{
       add(refs,'summary','Source references ('+reply.evidence.length+')');
       showEvidence(refs,reply.evidence);
     }
-    logAction(reply.data?'Reviewed database results':'Asked DevIntel');
     promptBox.value='';
   }catch(error){turn.replaceChildren();add(turn,'p',error.message,'error');}
   finally{
     turn.className='';
     busy(false);
-    if(ask.open){
-      turn.scrollIntoView({block:'start'});
+    if(!select('#ask').hidden){
+      heading.scrollIntoView({block:'start'});
       promptBox.focus({preventScroll:true});
     }
   }
 };
-const today=select('#today');
-function greet(){
-  const now=new Date();
-  today.textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-  const hour=now.getHours();
-  select('#greeting').textContent='Good '+(hour<12?'morning':hour<17?'afternoon':'evening')+'.';
-}
-greet();
-setInterval(greet,60000);
-const localEvents=[];
-function logAction(message){
-  localEvents.unshift({time:new Date(),message});
-  localEvents.splice(5);
-  renderActivity();
-}
-let serviceEvents=[];
-function renderActivity(){
-  const list=select('#activity');
-  list.replaceChildren();
-  const recent=[...localEvents,...serviceEvents].sort((a,b)=>new Date(b.time)-new Date(a.time)).slice(0,4);
-  for(const item of recent){
-    const li=add(list,'li',null,item.level==='ERROR'?'bad':item.service?'good':'action');
-    add(li,'span',item.service?item.service+(item.level==='ERROR'?' check failed':item.message.startsWith('Recovered')?' recovered':' check passed'):item.message);
-    add(li,'time',new Date(item.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
-  }
-  if(!recent.length)add(list,'li','No recent activity.');
-}
-function demoSummary(message){
-  return message.replace(/^IllegalArgumentException at Currency\.getInstance\((\w+)\)$/, 'Invalid currency code “$1”')
-    .replace(/^RESERVATION_REJECTED (\S+) requested=(\d+) available=(\d+)$/, '$1 · $2 requested, only $3 available');
-}
+workspace();
 
-function renderHome(snapshot){
-  const count=snapshot.checks.filter(c=>!c.up).length;
-  select('#mode').textContent=snapshot.demo?'Demo':'Local HTTP';
-  select('#brief').textContent=count===0?'All service checks passed.':count===1?'One service check needs your attention.':count+' service checks need your attention.';
-  select('#badge').hidden=!count;
-  select('#badge').textContent=count;
-  select('#checked').textContent='Checked at '+new Date(snapshot.checkedAt).toLocaleTimeString();
-  const list=select('#services');
-  const state=JSON.stringify([snapshot.demo,snapshot.checks]);
-  if(list.childElementCount && list.dataset.state===state){
-    serviceEvents=snapshot.history;
-    renderActivity();
-    return;
-  }
-  list.dataset.state=state;
-  list.replaceChildren();
-  for(const [i,check] of snapshot.checks.entries()){
-    const row=add(list,'a',null,check.up?'good':'bad');
-    row.href='#incidents';
-    row.append(icon(['card','box','layers'][i]||'pulse'));
-    add(row,'b',check.service);
-    const detail=add(row,'span',snapshot.demo?demoSummary(check.observation):check.observation,'obs');
-    detail.title=check.observation;
-    add(row,'span',check.up?'Passed':'Failed','pill');
-    row.append(icon('next'));
-  }
-  serviceEvents=snapshot.history;
-  renderActivity();
-}
-
-select('#projectCard').onclick=event=>{
-  if(!workspaceInfo?.declarations){event.preventDefault();openImport();}
-};
-select('#refresh').onclick=()=>{workspace();refreshMonitor();};
 function renderMonitor(snapshot){
-  renderHome(snapshot);
   if(!snapshot.demo){
     select('.labLabel').textContent='LOCAL HTTP • 15 SECONDS BETWEEN ROUNDS';
     select('#incidents>p').textContent='Monitoring three local health endpoints. HTTP 2xx counts as passing. A failed probe alone cannot establish the internal root cause.';
@@ -478,10 +387,6 @@ async function refreshMonitor(action=''){
     const snapshot=await request('incidents'+action,null,action?'POST':'GET');
     renderMonitor(snapshot);
   }catch(error){
-    select('#brief').textContent='Service checks are unavailable.';
-    select('#services').textContent='Could not load service status.';
-    select('#badge').hidden=true;
-    select('#checked').textContent=error.message;
     select('#checkTime').textContent='Status unavailable. '+error.message;
     for(const id of ['#checks','#findings','#events'])select(id).replaceChildren();
   }finally{
@@ -493,8 +398,5 @@ select('#recover').onclick=()=>refreshMonitor('/recover');
 select('#reproduce').onclick=()=>refreshMonitor('/reproduce');
 select('#investigate').onclick=()=>fillPrompt('Which services failed? Show the RCA and recommended fixes.');
 setInterval(()=>{
-  if(!document.hidden && ['home','incidents'].includes(view))refreshMonitor();
+  if(!document.hidden&&!select('#incidents').hidden)refreshMonitor();
 },5000);
-
-workspace();
-navigate();
