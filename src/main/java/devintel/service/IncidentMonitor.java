@@ -125,8 +125,17 @@ public class IncidentMonitor {
             .filter(
                 name -> question.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT)))
             .toList();
+    boolean healthyOnly =
+        names.isEmpty()
+            && question.matches("(?is).*\\b(healthy|up|running|passed)\\b.*")
+            && !question.matches("(?is).*\\b(down|failed|failing)\\b.*");
+    boolean failedOnly =
+        names.isEmpty()
+            && question.matches("(?is).*\\b(failed|down|failing)\\b.*")
+            && !question.matches("(?is).*\\b(healthy|up|running|passed)\\b.*");
     String details =
         snapshot.checks().stream()
+            .filter(c -> (!healthyOnly || c.up()) && (!failedOnly || !c.up()))
             .filter(c -> names.isEmpty() || names.contains(c.service()))
             .map(
                 c ->
@@ -135,7 +144,8 @@ public class IncidentMonitor {
                         + c.observation()
                         + (c.up() ? "" : "\nRoot cause — " + c.cause() + "\nFix — " + c.fix()))
             .collect(Collectors.joining("\n\n"));
-    if (question.toLowerCase(Locale.ROOT).contains("log")) {
+    if (details.isEmpty()) details = healthyOnly ? "No checks passed." : "All checks passed.";
+    if (question.matches("(?is).*\\blogs?\\b.*")) {
       details +=
           "\n\nRecent events\n"
               + snapshot.history().stream()

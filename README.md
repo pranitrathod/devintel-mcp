@@ -140,9 +140,9 @@ Reimport your Java project after updating. This refreshes method branches, table
 
 DevIntel derives overviews, endpoint lists and supported decision flows from source. An annotation shows a declaration. Active profiles, overload resolution, reflection and actual execution still need runtime verification. The decision view handles simple nested conditions and early exits. It skips complex control flow. Open-ended questions still use Ollama, which can make mistakes.
 
-The [interview suite](src/test/resources/interview.tsv) sends 56 questions to a running app. It checks selected source symbols, branches, error responses, results and follow-ups. It does not grade every sentence of model output.
+The [interview suite](src/test/resources/interview.tsv) sends 56 questions to a running app. It checks selected source symbols, branches, error responses, results and follow-ups. The HTTP tests also check malformed prompts, stale follow-ups and 16 separate sessions with up to eight running at once. These tests do not grade every sentence of model output. Select a citation to check the source. Citation validation checks excerpt numbers and cannot prove the meaning of a sentence.
 
 1. Use an isolated demo instance with the supplied asset database, demo failures enabled, embeddings off and the default Qwen model name. To isolate retrieval from generation, stop Ollama for this run.
 2. Import the `helpdesk-platform` directory of [HelpDesk at the tested revision](https://github.com/pranitrathod/HelpDesk/tree/10b167c5b2a9853113b493eeadc61c38bec614a6/helpdesk-platform). Keep the sample asset reader connected separately.
-3. In a second terminal at the DevIntel root, run `mvn test "-Dtest=InterviewTest" "-Dinterview=true"`. Use `"-DinterviewPort=8081"` for a different port. The test uses the existing index and reads sample data.
+3. In a second terminal at the DevIntel root, run `mvn test "-Dtest=InterviewTest,ChatHttpTest" "-Dinterview=true"`. Use `"-DinterviewPort=8081"` for a different port. The test uses the existing index and reads sample data.
 4. Restart Ollama and inspect a free-form answer against the cited method. Check the conditions, exceptions and return values. Use the source explorer if an interpretation conflicts with the code.

@@ -103,7 +103,7 @@ textarea{display:block;resize:vertical}
 #conversation{overflow-wrap:anywhere}
 .started #composer{margin-top:auto;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 14%);padding:20px 0;z-index:1}
 .started #chat textarea{min-height:48px}
-#conversation .question{white-space:pre-wrap;margin:32px 0 16px;padding-top:24px;border-top:1px solid var(--line);font-size:clamp(19px,2.2vw,26px);line-height:1.35;letter-spacing:-.5px;scroll-margin:16px}
+#conversation .question{text-transform:none;color:var(--ink);white-space:pre-wrap;margin:32px 0 16px;padding-top:24px;border-top:1px solid var(--line);font-size:clamp(19px,2.2vw,26px);line-height:1.35;letter-spacing:-.5px;scroll-margin:16px}
 #conversation .question:first-child{border:0;padding-top:0}
 #conversation article{border-left:2px solid var(--edge);padding-left:18px}
 article{margin:18px 0;scroll-margin:24px;overflow-wrap:anywhere;min-width:0}
@@ -202,4 +202,19 @@ dialog .primary{width:100%;margin-top:14px}
 @media(max-width:600px){
   #events>div{grid-template-columns:110px 1fr}
   #events code{grid-column:1/-1}
+}
+
+/* Ask DevIntel answers */
+#conversation article{background:var(--rail);padding:20px 24px;border-radius:0 14px 14px 0}
+#conversation article small{display:block;letter-spacing:.5px;overflow-wrap:anywhere;font-size:12px;margin-bottom:12px}
+#conversation article p{line-height:1.65;margin:7px 0;text-wrap:pretty}
+#conversation article p code{color:var(--mint);background:var(--tint);border-radius:4px;padding:1px 4px}
+#conversation article .citation{padding:1px 4px;margin:0 1px;color:var(--mint);background:var(--tint);font-size:12px;border-radius:5px;vertical-align:1px}
+#conversation .citation:hover{text-decoration:underline}
+#conversation article>details{margin:16px 0 0;background:var(--panel)}
+#conversation details{scroll-margin:14px}
+#conversation .scroll{margin:14px 0}
+@media(max-width:590px){
+  #conversation article{padding:14px}
+  #conversation details{padding:10px}
 }

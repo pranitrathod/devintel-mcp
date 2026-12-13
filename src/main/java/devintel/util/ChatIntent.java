@@ -24,10 +24,11 @@ public record ChatIntent(String code, String data) {
     for (String part : SPLIT.split(text)) {
       String clause = part.strip();
       if (clause.isEmpty()) continue;
-      if (READ.matcher(clause).find()
-          && !CODE.matcher(clause).find()
-          && !clause.matches(
-              "(?i).*\\b(list|show|give|get) (me )?(all |the )?(database )?tables[?. ]*")) {
+      if (clause.matches("(?is)^explain\\s+(select|with)\\b.*")
+          || READ.matcher(clause).find()
+              && !CODE.matcher(clause).find()
+              && !clause.matches(
+                  "(?i).*\\b(list|show|give|get) (me )?(all |the )?(database )?tables[?. ]*")) {
         if (data != null) {
           if (clause.matches("(?i)^show [a-z_., ]+$")) data += ". " + clause;
           else throw new Problem("Ask for one result set at a time or specify a join.");

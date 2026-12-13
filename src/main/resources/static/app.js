@@ -133,6 +133,9 @@ function showResult(out,data){
   add(out,'p',data.explanation);
   if(data.preview)return;
   add(out,'p','Parameters  '+JSON.stringify(data.parameters));
+  showRows(out,data);
+}
+function showRows(out,data){
   if(!data.rows.length)return;
   const table=add(add(out,'div',null,'scroll'),'table');
   const head=add(table,'tr');
@@ -182,7 +185,7 @@ function busy(value){
 async function request(path,body,method='POST'){
   const response=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(method==='DELETE'&&response.ok)return;
-  const data=await response.json();
+  const data=await response.json().catch(()=>{throw Error('Unexpected server response (HTTP '+response.status+'). Check the application log.');});
   if(!response.ok)throw Error(data.detail||'Request failed ('+response.status+')');
   return data;
 }
@@ -300,37 +303,93 @@ function remember(question){
   if(history.childElementCount>5)history.lastChild.remove();
   select('#recent').hidden=false;
 }
+// Keep AI output and repository text inert. Only create controls for real source references.
+function inlineText(parent,text,refs){
+  for(const token of text.split(/(\[\d{1,3}\]|\*\*[^*\n]+\*\*|`[^`\n]+`)/g)){
+    if(!token)continue;
+    const ref=refs[Number(token.slice(1,-1))-1];
+    if(/^\[\d+\]$/.test(token)&&ref){
+      const link=add(parent,'button',token,'citation');
+      link.title=ref.querySelector('summary').textContent;
+      link.setAttribute('aria-label','Open source '+link.title);
+      link.onclick=()=>{
+        ref.parentElement.open=true;
+        ref.open=true;
+        ref.querySelector('summary').focus({preventScroll:true});
+        ref.scrollIntoView({block:'start'});
+      };
+    }else if(token.startsWith('**')&&token.endsWith('**')&&token.length>4){
+      add(parent,'strong',token.slice(2,-2));
+    }else if(token.startsWith('`')&&token.endsWith('`')&&token.length>2){
+      add(parent,'code',token.slice(1,-1));
+    }else parent.append(token);
+  }
+}
+
+function showReply(turn,reply){
+  let text=reply.answer.trim();
+  const refs=document.createElement('details');
+  add(refs,'summary','Source references ('+reply.evidence.length+')');
+  showEvidence(refs,reply.evidence);
+  const targets=Array.from(refs.querySelectorAll('details'));
+  const heading=text.split('\n')[0];
+  const labeled=/^(About DevIntel • Build guide|Static project overview|General answer • Local Ollama|Model interpretation|(?:Demo|HTTP) checks at .+)$/.test(heading);
+  const label=labeled?heading:reply.data?'Database':targets.length?'Indexed source':'DevIntel';
+  add(turn,'small',label);
+  if(labeled)text=text.slice(heading.length).trim();
+  let block=null;
+  for(const line of text.split('\n')){
+    if(line.trimStart().startsWith('```')){
+      if(block)block=null;
+      else block=add(turn,'pre','');
+    }else if(block){
+      block.textContent+=line+'\n';
+    }else if(line.trim()){
+      const row=add(turn,'p');
+      const prefix=line.match(/^(Root cause|Fix|Payment|Inventory|Catalog) (?:—|•) /);
+      if(prefix)add(row,'strong',prefix[0]);
+      inlineText(row,prefix?line.slice(prefix[0].length):line,targets);
+    }
+  }
+  reply.warnings.forEach(message=>add(turn,'p',message,'error'));
+  if(reply.data){
+    const data=reply.data;
+    const title=data.preview?'Preview only · SQL was not executed':
+      (data.count===0?'No matching rows':data.count===1?'1 row returned':data.count+' rows returned')+' · '+data.elapsedMs+' ms';
+    add(turn,'h3',title);
+    add(turn,'p',reply.database);
+    if(!data.preview)showRows(turn,data);
+    const sql=add(turn,'details');
+    sql.open=data.preview;
+    add(sql,'summary',data.preview?'SQL preview':'SQL and parameters');
+    add(sql,'pre',data.sql);
+    if(!data.preview)add(sql,'pre',JSON.stringify(data.parameters,null,2));
+    add(sql,'p',data.explanation);
+  }
+  if(targets.length)turn.append(refs);
+}
+
 select('#chat').onsubmit=async event=>{
   event.preventDefault();
   const question=promptBox.value.trim();
   if(!question||promptBox.disabled)return;
-  if(!workspaceInfo)await workspace();
-  if(!workspaceInfo)return;
-
   busy(true);
+  if(!workspaceInfo)await workspace();
+  if(!workspaceInfo){busy(false);return;}
   select('#ask').classList.add('started');
   remember(question);
   const heading=add(thread,'h2',question,'question');
-  const turn=add(thread,'article','Preparing an answer…','pending');
+  const turn=add(thread,'article','Checking your question…','pending');
+  const timer=setTimeout(()=>{turn.textContent='Still working. Local inference can take a moment.';},8000);
   turn.scrollIntoView({block:'nearest'});
   try{
     const reply=await request('chat',{question});
     turn.replaceChildren();
-    add(turn,'small',reply.evidence.length?'SOURCE ANALYSIS':reply.data?'QUERY RESULT':'DEVINTEL');
-    if(reply.answer)add(turn,'p',reply.answer);
-    reply.warnings.forEach(message=>add(turn,'p',message,'error'));
-    if(reply.data){
-      add(turn,'h3',reply.database);
-      showResult(turn,reply.data);
-    }
-    if(reply.evidence.length){
-      const refs=add(turn,'details');
-      add(refs,'summary','Source references ('+reply.evidence.length+')');
-      showEvidence(refs,reply.evidence);
-    }
+    showReply(turn,reply);
     promptBox.value='';
   }catch(error){turn.replaceChildren();add(turn,'p',error.message,'error');}
   finally{
+    clearTimeout(timer);
     turn.className='';
     busy(false);
     if(!select('#ask').hidden){

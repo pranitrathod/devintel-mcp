@@ -48,16 +48,23 @@ public class BuildGuide {
     q = q.replaceFirst("^dev[ -]?intell?, +", "");
     if (NAME.matcher(q).find()) return true;
     if (q.matches(
+        "(?s).*\\b(your (sql|database|rag|llm|source|incident|security)|how do you (index|handle"
+            + " sql|prevent hallucinations))\\b.*"))
+      return true;
+    if (q.matches(
         "(?s).*(who are you|what are you|how (were you (built|made|developed)|do you work)|your"
             + " (architecture|tech stack|model))\\b.*")) return true;
     return previous
         && q.matches(
             "(?s).*(\\b(it|its|your)\\b|what about|tell me more|elaborate|explain further).*")
-        && !q.matches("(?s).*\\b(imported|project|repository|table|weather|failed services)\\b.*");
+        && !q.matches(
+            "(?s).*\\b(imported|project|repo|repository|tables?|weather|failed"
+                + " services|records?|rows?|\\w+_\\w+)\\b.*")
+        && !q.matches("(?s)^(show|get|fetch|give|list|retrieve) .*");
   }
 
   public ChatReply answer(String question) {
-    String q = question.toLowerCase(Locale.ROOT);
+    String q = question.toLowerCase(Locale.ROOT).strip().replaceAll("(?U)\\s+", " ");
     var response = new Explanation(evidence());
     // Check named technologies against the actual Maven file before accepting a premise.
     var dependency =
@@ -91,25 +98,36 @@ public class BuildGuide {
       }
     }
     if (q.matches(
-        "(?s).*\\b(who"
-            + " (built|created|made|developed)|when|cost|revenue|benchmarks?|accuracy|latency|throughput)\\b.*"))
-      return response.reply();
-    if (q.matches(
+            "(?s).*\\b(who"
+                + " (built|created|made|developed)|cost|revenue|benchmarks?|accuracy|latency|throughput|salary|funding)\\b.*")
+        || q.matches("(?s).*\\bwhen (was|did|will)\\b.*")) return response.reply();
+    if (q.matches("(?s).*\\b(kafka|redis|mongodb|mysql|openai|react|angular|kubernetes)\\b.*")) {
+      response.add(
+          "I can't verify that stack in this build. Check the direct Maven dependencies here.",
+          "pom.xml");
+    } else if (q.matches("(?s).*\\b(model|llm|qwen)\\b.*")
+        && q.matches("(?s).*\\b(which|what|name|powers|running)\\b.*")) {
+      response.add(
+          "DevIntel is configured to use "
+              + model
+              + " locally through Spring AI and Ollama. This setting alone doesn't confirm the"
+              + " model is running.",
+          "LocalModel.ask");
+    } else if (q.matches(
         "(?s).*\\b(database|postgres|postgresql|sql|read.only|jdbc|queries|query|injection|safety|security)\\b.*")) {
       response.add(
-          "DevIntel stores the Java source index through Spring Data JPA. The target PostgreSQL"
-              + " database is accessed separately through JDBC.",
+          "DevIntel uses PostgreSQL. JPA stores the source index. JDBC reads the connected"
+              + " database.",
           "SourceServiceImpl.index",
-          "SourceRepository",
           "PostgresDao.read");
+      if (q.matches(".*\\b(which|what) database\\b.*") && !q.contains("how"))
+        return response.reply();
       response.add(
-          "DevIntel discovers the target schema first. It handles some requests directly and can"
-              + " ask the local model for a structured plan. Unverified previews return without"
-              + " execution.",
+          "The SQL service checks plans against the schema. Unverified queries stay in preview.",
           "SqlServiceImpl.query");
       response.add(
-          "The JDBC reader checks role privileges, starts a read-only transaction and binds"
-              + " parameters. Results are capped at 100 rows with a five-second query timeout.",
+          "The reader checks privileges, binds parameters and runs a read-only transaction with a"
+              + " five-second timeout and a limit of 100 rows.",
           "PostgresDao.read",
           "PostgresDao.execute");
     } else if (q.matches("(?s).*\\b(incidents?|monitoring|monitor|rca|failures?|logs?)\\b.*")) {
@@ -138,28 +156,41 @@ public class BuildGuide {
           "ChatRoute.choose",
           "ProjectChatImpl.ask");
       response.ai(model);
+    } else if (q.matches("(?s).*\\b(tech stack|technologies|technology stack)\\b.*")) {
+      response.add(
+          "Java 21, Spring Boot and Maven run the application. Spring AI connects to "
+              + model
+              + " through local Ollama. PostgreSQL stores the index through JPA and serves"
+              + " read-only queries through JDBC.",
+          "pom.xml",
+          "LocalModel.ask",
+          "SourceRepository",
+          "PostgresDao.read");
     } else if ((q.matches(
-                "(?s).*\\b(built|build|made|created|developed|implemented|architecture|stack|technologies|technology|microservices|work|works|overview|purpose|features|designed|more|elaborate)\\b.*")
+                "(?s).*\\b(built|build|made|created|developed|implemented|architecture|stack|technologies|technology|microservices|work|works|overview|purpose|features|do|capabilities|designed|more|elaborate)\\b.*")
             && !q.matches("(?s).*\\b(who|when|cost|revenue|users|benchmarks?)\\b.*"))
         || q.matches(
             "(what is|what's|tell me about|describe|explain) dev[ -]?intell?[?.! ]*|who are you[?.!"
                 + " ]*|what are you[?.! ]*")) {
       response.add(
-          "DevIntel helps developers trace imported Java code, query a connected database and"
-              + " investigate service checks. It is a single Java 21 Spring Boot application built"
-              + " with Maven. The chat controller accepts a question and passes it to the chat"
-              + " service.",
+          "DevIntel is one Java 21 Spring Boot application built with Maven. Ask DevIntel routes"
+              + " each question to code search, a database query, incident checks or general chat.",
           "pom.xml",
-          "DevIntel.main",
-          "ChatController.ask");
-      response.source();
-      response.ai(model);
+          "ProjectChatImpl.ask");
       response.add(
-          "For database questions it discovers schema metadata, validates query plans and reads"
-              + " PostgreSQL through JDBC. The incident monitor records changes in service checks.",
+          "For code questions, it parses Java without running it, saves the index with JPA and"
+              + " retrieves relevant methods for "
+              + model
+              + " through Spring AI and local Ollama.",
+          "JavaAnalyzer.parse",
+          "SourceServiceImpl.index",
+          "EvidenceSearch.find",
+          "LocalModel.ask");
+      response.add(
+          "For records, it validates a query plan and reads PostgreSQL through JDBC. The model"
+              + " never supplies the returned rows.",
           "SqlServiceImpl.query",
-          "PostgresDao.execute",
-          "IncidentMonitor.probe");
+          "PostgresDao.execute");
     }
     return response.reply();
   }

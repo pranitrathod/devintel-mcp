@@ -14,6 +14,14 @@ public enum ChatRoute {
     String q = question.toLowerCase(Locale.ROOT).strip();
     if (q.startsWith("general:")) return GENERAL;
     if (q.startsWith("code:")) return PROJECT;
+    if (q.matches(
+            "(?s)^(?:please )?(?:show|explain|trace|describe|who calls|what does|how does|where is)"
+                + " .*\\b[a-z]\\w*\\.[a-z]\\w*.*")
+        || q.matches("(?s)^(?:explain )?(?:select|with) .*\\bfrom\\b.*")) return PROJECT;
+    if (q.matches(
+        "(?s).*\\b(which (service|check)s? (is|are) (healthy|up|running|failing)|failed"
+            + " checks?|checks failed|service status)\\b.*"))
+      return INCIDENT;
     if (q.matches("(?s).*(payment|inventory|catalog) (up|down|healthy|running|failing)\\b.*"))
       return INCIDENT;
     if (q.matches(
