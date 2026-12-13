@@ -133,3 +133,16 @@ Example query response with variable database timing
 One active index, up to 500 Java files, 250 KB each, 5 MB total and 6,000 declarations. Parsing does not resolve the entire classpath. Overloads, duplicate simple names, reflection, dynamic SQL and Spring dispatch can be ambiguous. Citations identify evidence. Verify model interpretations against the snippets.
 
 Queries can be misunderstood. Inspect SQL and bindings. Execution supports one grouping key, one aggregate, AND filters, one sort, one join style and uniquely linked single-column foreign keys. Some explicit analytic requests use fixed Java templates. Other complex requests may be rejected or shown as unverified previews. A preview never reaches JDBC. A returned count covers this page only.
+
+## Rehearse an interview
+
+Reimport your Java project after updating. This refreshes method branches, table references and source line numbers. Ask “What does HelpDesk do?”, “Explain PortfolioController.create” and “How are duplicate tickets prevented?” Inspect the referenced conditions before describing retries. An identical request can return the existing ticket. A changed payload with the same key can produce a conflict.
+
+DevIntel derives overviews, endpoint lists and supported decision flows from source. An annotation shows a declaration. Active profiles, overload resolution, reflection and actual execution still need runtime verification. The decision view handles simple nested conditions and early exits. It skips complex control flow. Open-ended questions still use Ollama, which can make mistakes.
+
+The [interview suite](src/test/resources/interview.tsv) sends 56 questions to a running app. It checks selected source symbols, branches, error responses, results and follow-ups. It does not grade every sentence of model output.
+
+1. Use an isolated demo instance with the supplied asset database, demo failures enabled, embeddings off and the default Qwen model name. To isolate retrieval from generation, stop Ollama for this run.
+2. Import the `helpdesk-platform` directory of [HelpDesk at the tested revision](https://github.com/pranitrathod/HelpDesk/tree/10b167c5b2a9853113b493eeadc61c38bec614a6/helpdesk-platform). Keep the sample asset reader connected separately.
+3. In a second terminal at the DevIntel root, run `mvn test "-Dtest=InterviewTest" "-Dinterview=true"`. Use `"-DinterviewPort=8081"` for a different port. The test uses the existing index and reads sample data.
+4. Restart Ollama and inspect a free-form answer against the cited method. Check the conditions, exceptions and return values. Use the source explorer if an interpretation conflicts with the code.

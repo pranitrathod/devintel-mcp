@@ -112,9 +112,10 @@ public class JavaAnalyzer {
           public Void visitLiteral(LiteralTree node, Void unused) {
             if (node.getValue() instanceof String text
                 && text.matches("(?is)\\s*(select|with|insert|update|delete|from|join)\\b.*")) {
-              var relation = RELATION.matcher(text);
+              var relation = RELATION.matcher(text.stripLeading());
               while (relation.find())
-                observations.add("SQL/JPQL candidate " + relation.group() + line(node));
+                if (!relation.group(1).equalsIgnoreCase("update") || relation.start() == 0)
+                  observations.add("SQL/JPQL candidate " + relation.group() + line(node));
             }
             return super.visitLiteral(node, unused);
           }
@@ -157,6 +158,10 @@ public class JavaAnalyzer {
                 + calls;
         if (!observations.isEmpty()) facts += " " + observations;
         if (!contracts.isEmpty()) facts += " possible contracts " + contracts;
+        String trace =
+            DecisionTrace.describe(
+                method, node -> unit.getLineMap().getLineNumber(pos.getStartPosition(unit, node)));
+        if (!trace.isBlank()) facts += "\nDecision trace\n" + trace;
         calls.addAll(contracts);
         result.add(chunk(unit, path, owner + "." + method.getName(), source, a, b, facts, calls));
       }

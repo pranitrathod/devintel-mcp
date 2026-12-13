@@ -54,9 +54,23 @@ public class ProjectChatImpl implements ProjectChat {
     this.target = target;
   }
 
+  // Imports replace the entire index and assign fresh sequence IDs in a single transaction.
+  private record Snapshot(List<SourceUnit> units, ProjectContext project) {}
+
+  private Snapshot cached;
+
+  private synchronized Snapshot snapshot() {
+    if (cached == null || cached.project().revision != repository.revision()) {
+      var units = List.copyOf(repository.findAll());
+      cached = new Snapshot(units, new ProjectContext(units));
+    }
+    return cached;
+  }
+
   public Workspace workspace() {
-    var units = repository.findAll();
-    var project = new ProjectContext(units);
+    var active = snapshot();
+    var units = active.units();
+    var project = active.project();
     return new Workspace(units.size(), target.database + "." + target.schema, project.tables());
   }
 
@@ -68,21 +82,26 @@ public class ProjectChatImpl implements ProjectChat {
       session.removeAttribute("incidentTopic");
       return guide.answer(question);
     }
-    var units = repository.findAll();
-    var project = new ProjectContext(units);
+    var active = snapshot();
+    var units = active.units();
+    var project = active.project();
     var prior = (Topic) session.getAttribute(KEY);
     var last = prior != null && prior.revision() == project.revision ? prior : null;
     var route = ChatRoute.choose(question, units, last != null);
     if (route == ChatRoute.GENERAL
         && !question.regionMatches(true, 0, "general:", 0, 8)
         && !project.mentioned(question, target.tables).isEmpty()) route = ChatRoute.PROJECT;
-    if (Boolean.TRUE.equals(session.getAttribute("incidentTopic"))
+    String incident = (String) session.getAttribute("incidentTopic");
+    if (incident != null
         && question.matches(
-            "(?i)(how (can (we|i)|to|do (we|i)) fix (it|this|them)|what (went wrong|can be"
+            "(?i)(how (can (we|i)|to|do (we|i)) fix (it|this|them)|what (is the fix|can be"
                 + " fixed)|show (me )?(the )?logs|why|what failed)[?.! ]*"))
-      route = ChatRoute.INCIDENT;
-    session.setAttribute("incidentTopic", route == ChatRoute.INCIDENT);
-    if (route == ChatRoute.INCIDENT) return plain(monitor.report(question));
+      return plain(monitor.report(question + " " + incident));
+    if (route == ChatRoute.INCIDENT) {
+      session.setAttribute("incidentTopic", monitor.subject(question));
+      return plain(monitor.report(question));
+    }
+    session.removeAttribute("incidentTopic");
     if (route == ChatRoute.WEATHER) return plain(weather.current(question));
     if (route == ChatRoute.GENERAL) {
       String reply =
@@ -113,12 +132,41 @@ public class ProjectChatImpl implements ProjectChat {
     var warnings = new ArrayList<String>();
     var evidence = new LinkedHashSet<SourceUnit>();
     String answer = "";
+    boolean listApis =
+        code != null
+            && code.matches("(?is)^(show|list|give|what|which).*\\b(apis|endpoints)\\b[?. ]*$");
+    boolean listTables =
+        code != null
+            && code.matches(
+                "(?is)^(?:which|what|list|show|give|get).*\\btables\\b(?: are used| does"
+                    + " (?:this|the) project use| are used in this project)?[?. ]*$");
+    boolean overview = intent.overview() || (code != null && project.namedOverview(code));
+    if (code != null) EvidenceSearch.verifySymbols(units, intent.code());
     if (code != null) {
-      if (intent.overview()) {
-        evidence.addAll(project.overview());
-        answer = project.summary() + "\n";
-      } else if (code.matches("(?i).*(which|what|list|show|give).*\\btables\\b.*")
-          && !project.tables().isEmpty()) {
+      if (listApis) {
+        var endpoints = project.endpoints();
+        evidence.addAll(endpoints.stream().limit(100).toList());
+        answer =
+            "Static Spring mappings found: "
+                + endpoints.size()
+                + ". Showing up to 100. Expand source references for the annotations.\n"
+                + evidence.stream()
+                    .map(
+                        u ->
+                            u.symbol
+                                + " · "
+                                + u.body
+                                    .lines()
+                                    .filter(l -> l.contains("Mapping"))
+                                    .findFirst()
+                                    .orElse("")
+                                    .strip())
+                    .collect(java.util.stream.Collectors.joining("\n"));
+      } else if (overview) {
+        var overviewResult = project.overview();
+        evidence.addAll(overviewResult.evidence());
+        answer = overviewResult.text() + "\n";
+      } else if (listTables) {
         names = List.copyOf(project.tables());
         evidence.addAll(project.references(names));
         answer = project.summary() + "\n";
@@ -131,7 +179,7 @@ public class ProjectChatImpl implements ProjectChat {
           warnings.add(problem.getMessage());
         }
       }
-      if (names.isEmpty() && !intent.overview()) {
+      if (names.isEmpty() && !overview && !listApis) {
         var matches = new ArrayList<String>();
         for (String name : project.tables())
           if (evidence.containsAll(project.references(List.of(name)))) matches.add(name);
@@ -183,7 +231,7 @@ public class ProjectChatImpl implements ProjectChat {
             throw new Problem("Specify the exact relationship and filter for this follow-up.");
           request = "Show " + child + " where " + links.getFirst().column() + " = " + last.value();
         }
-        data = sql.query(request);
+        data = sql.query(request, catalog);
         names = project.mentioned(data.sql(), catalog.tables().keySet());
         // Retain only a numeric primary key supplied by the user, never fields from returned rows.
         if (!data.preview() && names.size() == 1 && data.parameters().size() == 1) {
@@ -213,14 +261,19 @@ public class ProjectChatImpl implements ProjectChat {
       }
     }
     var citations = List.copyOf(evidence);
-    if (code != null && !citations.isEmpty()) {
+    if (code != null && !citations.isEmpty() && answer.isBlank()) {
+      var first = citations.getFirst();
+      answer = "Top static match • " + first.citation() + "\n";
+    }
+    if (code != null && !overview && !listApis && !listTables && !citations.isEmpty()) {
       try {
-        answer += explain(code, citations);
+        var trace = staticExplanation(code, citations);
+        answer += trace.isEmpty() ? explain(code, citations) : trace;
       } catch (Problem e) {
         warnings.add(e.getMessage());
       }
     }
-    if (names.isEmpty() && intent.overview()) names = List.copyOf(project.tables());
+    if (names.isEmpty() && overview) names = List.copyOf(project.tables());
     session.setAttribute(
         KEY, new Topic(project.revision, question, List.copyOf(names), key, value));
     return new ChatReply(
@@ -235,12 +288,64 @@ public class ProjectChatImpl implements ProjectChat {
     return "\"" + identifier + "\"";
   }
 
+  private String staticExplanation(String question, List<SourceUnit> citations) {
+    var first = citations.getFirst();
+    if (question.contains(first.symbol)
+        && first.symbol.contains(".")
+        && first.body.matches("(?s).*@\\w*Mapping\\b.*")) {
+      var calls = new ArrayList<String>();
+      for (String link : first.links.split(" ")) {
+        for (int i = 1; i < citations.size(); i++)
+          if (link.equals(citations.get(i).symbol)) calls.add(link + " [" + (i + 1) + "]");
+      }
+      if (!calls.isEmpty()
+          && !question.matches("(?i).*(who|which|caller|calls|called by|impact).*")) {
+        String mapping =
+            first.body.lines().filter(l -> l.contains("Mapping")).findFirst().orElse("").strip();
+        return "Controller mapping • "
+            + mapping
+            + " [1]\nDirect calls found in the indexed source\n"
+            + String.join("\n", calls)
+            + "\n\n"
+            + "These are static links. Check the delegated methods for validation and persistence.";
+      }
+    }
+    boolean exactMethod =
+        first.symbol.contains(".")
+            && question.matches(
+                "(?is)(?:please )?(?:explain|describe|walk me through|what does|how does) (?:the"
+                    + " method )?"
+                    + Pattern.quote(first.symbol)
+                    + "(?:\\(\\))?(?: do| work)?[?. ]*");
+    if (!exactMethod
+        && !question.matches(
+            "(?is).*\\b(duplicates?|retry|retries|idempotenc\\w*|validation|branches|conditions|exceptions?)\\b.*"))
+      return "";
+    for (int i = 0; i < Math.min(exactMethod ? 1 : 3, citations.size()); i++) {
+      var unit = citations.get(i);
+      String[] parts = unit.facts.split("\nDecision trace\n", 2);
+      if (parts.length < 2) continue;
+      if (question.matches("(?is).*\\b(duplicates?|retry|retries|idempotenc\\w*)\\b.*")
+          && !unit.body.matches("(?is).*(idempotenc|retry|duplicate|request_key).*")) continue;
+      return "Static decision flow • "
+          + unit.symbol
+          + " ["
+          + (i + 1)
+          + "]\nIndented steps run only inside their condition. Return or Throw ends this path.\n\n"
+          + parts[1];
+    }
+    return "";
+  }
+
   private String explain(String question, List<SourceUnit> units) {
     var context = new StringBuilder();
-    int budget = Math.min(1700, 6800 / Math.min(10, units.size()));
+    int remaining = 3200;
     int i = 0;
     for (var u : units) {
-      if (++i > 10) break;
+      if (i == 8 || remaining < 120) break;
+      i++;
+      int budget = Math.min(remaining, i == 1 ? 1750 : 600);
+      remaining -= Math.min(budget, u.body.length());
       context
           .append("[")
           .append(i)
@@ -259,6 +364,15 @@ Explain branches and validation before persistence. For architecture, describe e
 Use only visible evidence. Do not invent missing layers, attribute a row to an API, or claim runtime execution.
 """,
             question + "\nSource excerpts:\n" + context);
+    var marker = Pattern.compile("\\[(\\d+)\\]").matcher(draft);
+    while (marker.find()) {
+      String number = marker.group(1);
+      if (number.length() > 2
+          || Integer.parseInt(number) < 1
+          || Integer.parseInt(number) > Math.min(i, 8))
+        throw new Problem(
+            "The model cited an unavailable excerpt. Inspect the attached source references.");
+    }
     // Keep the model summary distinct from a deterministic source citation.
     var citations = new ArrayList<String>();
     for (int n = 0; n < Math.min(3, units.size()); n++) {

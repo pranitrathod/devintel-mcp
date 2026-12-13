@@ -110,6 +110,13 @@ public class IncidentMonitor {
     return snapshot();
   }
 
+  public String subject(String question) {
+    return snapshot().checks().stream()
+        .map(Check::service)
+        .filter(name -> question.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT)))
+        .collect(Collectors.joining(" "));
+  }
+
   public String report(String question) {
     var snapshot = snapshot();
     var names =

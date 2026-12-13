@@ -25,11 +25,37 @@ public final class ProjectContext {
       while (match.find()) mappings.putIfAbsent(match.group(1).toLowerCase(Locale.ROOT), u);
     }
     for (var u : source) {
-      if (u.body.contains("@Query") && !u.body.matches("(?s).*nativeQuery\\s*=\\s*true.*"))
-        continue;
-      var match = SQL.matcher(u.facts);
+      if (u.body.matches("(?s).*@(?:[\\w.]+\\.)?Query\\b.*")
+          && !u.body.matches("(?s).*nativeQuery\\s*=\\s*true.*")) continue;
+      var match = SQL.matcher(u.facts.split("\\nDecision trace\\n", 2)[0]);
       while (match.find()) mappings.putIfAbsent(match.group(1).toLowerCase(Locale.ROOT), u);
     }
+  }
+
+  public boolean namedOverview(String question) {
+    var names =
+        source.stream()
+            .filter(u -> u.body.contains("@SpringBootApplication"))
+            .map(u -> u.symbol.replaceFirst("(Application|App)$", ""))
+            .filter(n -> n.length() >= 3)
+            .toList();
+    return mentioned(question, names).stream()
+        .anyMatch(
+            name ->
+                question.matches(
+                    "(?i)(?:please )?(what does|what is|overview of|how does|explain|describe|tell"
+                        + " me about) "
+                        + Pattern.quote(name)
+                        + "(?: do| work| project| architecture)?[?.! ]*"));
+  }
+
+  public List<SourceUnit> endpoints() {
+    return source.stream()
+        .filter(
+            u ->
+                u.symbol.contains(".")
+                    && u.body.matches("(?s).*@(?:Get|Post|Put|Delete|Patch|Request)Mapping\\b.*"))
+        .toList();
   }
 
   public Set<String> tables() {
@@ -52,24 +78,87 @@ public final class ProjectContext {
         .toList();
   }
 
-  public List<SourceUnit> overview() {
-    Set<SourceUnit> picks = new LinkedHashSet<>();
-    for (String marker :
-        List.of(
-            "@SpringBootApplication",
-            "@RestController",
-            "@Controller",
-            "@Service",
-            "@Repository",
-            "JpaRepository",
-            "@Entity",
-            "@PostMapping",
-            "@GetMapping")) {
-      source.stream().filter(u -> u.body.contains(marker)).limit(2).forEach(picks::add);
+  public record Overview(String text, List<SourceUnit> evidence) {}
+
+  /** Derive each role directly from the declaration and cite representative classes. */
+  public Overview overview() {
+    var refs = new ArrayList<SourceUnit>();
+    var text = new StringBuilder("Static project overview\n");
+    var classes =
+        source.stream()
+            .filter(u -> !u.symbol.contains("."))
+            .sorted(Comparator.comparing(u -> u.symbol))
+            .toList();
+    role(text, refs, classes, "Spring Boot entry point", "@SpringBootApplication\\b");
+    role(text, refs, classes, "HTTP controllers", "@(?:Rest)?Controller\\b");
+    role(text, refs, classes, "Services", "@Service\\b");
+    role(text, refs, classes, "Repositories", "@Repository\\b|\\b(?:Jpa|Crud)Repository\\s*<");
+    role(text, refs, classes, "JPA entities", "@Entity\\b");
+    if (refs.isEmpty()) role(text, refs, classes, "Java declarations", ".");
+    var endpoints = endpoints();
+    if (!endpoints.isEmpty()) {
+      text.append("\n")
+          .append(endpoints.size())
+          .append(" mapped methods. Examples from the source\n");
+      endpoints.stream()
+          .sorted(
+              Comparator.comparing((SourceUnit u) -> !u.body.contains("@PostMapping"))
+                  .thenComparing(u -> u.symbol))
+          .limit(5)
+          .forEach(
+              u -> {
+                if (!refs.contains(u)) refs.add(u);
+                text.append("• ")
+                    .append(u.symbol)
+                    .append(" [")
+                    .append(refs.indexOf(u) + 1)
+                    .append("]");
+                var links = Arrays.asList(u.links.split(" "));
+                source.stream()
+                    .filter(
+                        candidate ->
+                            candidate.symbol.contains(".") && links.contains(candidate.symbol))
+                    .filter(
+                        candidate ->
+                            !candidate.symbol.split("[.]")[0].equals(u.symbol.split("[.]")[0]))
+                    .findFirst()
+                    .ifPresent(
+                        target -> {
+                          if (!refs.contains(target)) refs.add(target);
+                          text.append(" calls ")
+                              .append(target.symbol)
+                              .append(" [")
+                              .append(refs.indexOf(target) + 1)
+                              .append("]");
+                        });
+                text.append("\n");
+              });
     }
-    if (picks.isEmpty())
-      source.stream().filter(u -> !u.symbol.contains(".")).limit(8).forEach(picks::add);
-    return List.copyOf(picks);
+    text.append("\n")
+        .append(summary())
+        .append("\nActive profiles and runtime paths are unverified.");
+    return new Overview(text.toString(), List.copyOf(refs));
+  }
+
+  private void role(
+      StringBuilder text,
+      List<SourceUnit> refs,
+      List<SourceUnit> classes,
+      String label,
+      String expression) {
+    var pattern = Pattern.compile(expression);
+    var matches = classes.stream().filter(u -> pattern.matcher(u.body).find()).toList();
+    if (matches.isEmpty()) return;
+    text.append(label).append(" (").append(matches.size()).append(")  ");
+    var examples = new StringJoiner(", ");
+    for (var unit : matches.stream().limit(5).toList()) {
+      if (!refs.contains(unit)) refs.add(unit);
+      boolean duplicate =
+          matches.stream().anyMatch(other -> other != unit && unit.symbol.equals(other.symbol));
+      String name = duplicate ? unit.path : unit.symbol;
+      examples.add(name + " [" + (refs.indexOf(unit) + 1) + "]");
+    }
+    text.append(examples).append("\n");
   }
 
   public String summary() {

@@ -3,6 +3,7 @@ package devintel.util;
 import devintel.entity.SourceUnit;
 import devintel.exception.Problem;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.*;
 import org.springframework.stereotype.Component;
 
@@ -54,9 +55,29 @@ public class EvidenceSearch {
           "source",
           "code");
 
+  // A method with the same name on a different class is not evidence for an explicit symbol.
+  private static final Pattern SYMBOL =
+      Pattern.compile(
+          "\\b[A-Z][A-Za-z0-9_$]*(?:\\.[a-z][A-Za-z0-9_$]*|[a-z](?:Controller|Service|Repository|Dao|ServiceImpl))\\b");
+
+  public static void verifySymbols(List<SourceUnit> units, String question) {
+    var names = SYMBOL.matcher(question);
+    while (names.find()) {
+      String requested = names.group().replaceFirst("\\.java$", "");
+      if (units.stream().noneMatch(u -> u.symbol.equals(requested)))
+        throw new Problem(
+            "No matching declaration for "
+                + requested
+                + " in the active Java index. Check spelling and the imported project.");
+    }
+  }
+
   public List<SourceUnit> find(List<SourceUnit> units, String question, float[] vector) {
+    verifySymbols(units, question);
+    String normalized = normalize(question);
+    boolean retry = normalized.matches("(?s).*\\b(duplicates?|retry|idempotency|idempotent)\\b.*");
     var terms =
-        Arrays.stream(normalize(question).split("[^a-z0-9_]+"))
+        Arrays.stream(normalized.split("[^a-z0-9_]+"))
             .filter(t -> t.length() > 2 && !IGNORED.contains(t))
             .distinct()
             .toList();
@@ -73,6 +94,10 @@ public class EvidenceSearch {
         else if (facts.contains(term)) score += 6;
         else if (body.contains(term)) score += 4;
       }
+      if (retry
+          && u.symbol.contains(".")
+          && (body.contains("idempotenc") || body.contains("request_key"))) score += 18;
+      if (retry && body.contains("idempotenc") && body.contains("conflict")) score += 8;
       if (terms.isEmpty()) {
         if (tableQuestion)
           score =
@@ -85,7 +110,7 @@ public class EvidenceSearch {
         score += 5 * Math.max(0, similarity(vector, u.embedding) - 0.3);
       if (u.path.contains("src/test/") && !question.toLowerCase(Locale.ROOT).contains("test"))
         score *= 0.15;
-      if (normalize(question).contains(symbol) && u.symbol.contains(".")) score += 35;
+      if (normalized.contains(symbol) && u.symbol.contains(".")) score += 35;
       ranks.put(u, score);
     }
     Comparator<SourceUnit> best =
@@ -111,6 +136,12 @@ public class EvidenceSearch {
         connect(graph, u, targets);
       }
     }
+    // Prefer direct callers and callees to unrelated methods such as other controllers' create().
+    var exact =
+        seeds.stream()
+            .filter(u -> u.symbol.contains(".") && normalized.contains(normalize(u.symbol)))
+            .toList();
+    if (!exact.isEmpty()) seeds = exact;
     var found = new LinkedHashSet<>(seeds);
     var queue = new ArrayDeque<>(seeds);
     while (!queue.isEmpty() && found.size() < 18) {

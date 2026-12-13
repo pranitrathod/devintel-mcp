@@ -50,7 +50,11 @@ Schema and foreign keys:
 
   public QueryResult query(String question) {
     rejectUnsafe(question);
-    var schema = dao.discover();
+    return query(question, dao.discover());
+  }
+
+  public QueryResult query(String question, Catalog schema) {
+    rejectUnsafe(question);
     verifyNames(question, schema);
     if (question.matches("(?is)^explain\\s+(select|with)\\b.*")) {
       String explanation =
@@ -111,6 +115,27 @@ Schema and foreign keys:
 
   // Resolve explicit table reads without asking a small model to reproduce identifiers or IDs.
   private Optional<QueryPlan> directRead(String question, Catalog catalog) {
+    var byId =
+        Pattern.compile(
+                "(?i)^(?:get|show|fetch|retrieve|give|find) (?:me )?([a-z]+) (?:details for )?(?:id"
+                    + " )?([0-9]+)[?.!]?$")
+            .matcher(question.strip());
+    if (byId.matches()) {
+      String key = byId.group(1) + "_id";
+      var candidates =
+          catalog.tables().entrySet().stream()
+              .filter(
+                  e ->
+                      e.getValue().primaryKey().size() == 1
+                          && e.getValue().primaryKey().getFirst().equalsIgnoreCase(key))
+              .map(Map.Entry::getKey)
+              .toList();
+      if (candidates.size() != 1)
+        throw new Problem(
+            "Specify the table and ID column. No unique primary key matches " + key + ".");
+      question = "Show " + candidates.getFirst() + " where " + key + " = " + byId.group(2);
+    }
+    question = question.replaceFirst("(?i)\\b(where|with|for) ([a-z]+) id\\b", "$1 $2_id");
     var match =
         Pattern.compile(
                 "(?i)^(?:(?:can you|please|now|also|then)"

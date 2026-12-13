@@ -13,7 +13,7 @@ public record ChatIntent(String code, String data) {
   private static final Pattern CODE =
       Pattern.compile(
           "(?i)\\b(explain|how (?!many)|why|where is|which"
-              + " (?:api|method|class|service)|source|code|logic|architecture|controller|repositories|methods?|classes|endpoints?|mappings?|used|validations?|workflow|implements|calls?|flow|schema)\\b");
+              + " (?:api|method|class|service)|source|code|logic|architecture|overview|apis?|controller|repositories|methods?|classes|endpoints?|mappings?|used|validations?|workflow|implements|calls?|flow|schema)\\b");
   private static final Pattern SPLIT =
       Pattern.compile(
           "(?i)(?:\\s+(?:and|then|also)\\s+|[,?.]\\s+)(?=(?:(?:then|also|please|now)"

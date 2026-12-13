@@ -1,0 +1,63 @@
+How was DevIntell built?	Spring Boot
+Which model does it use?	qwen
+Is it using Redis?	verify
+How does it handle SQL?	100 rows
+Does it support incident monitoring?	HTTP
+
+How is this project built?	@HelpDeskApplication
+How does this project work?	@HelpDeskApplication
+Explain HelpDesk	@HelpDeskApplication
+What does HelpDesk do?	@HelpDeskApplication
+Give me a project overview	@HelpDeskApplication
+
+Which tables are used?	@Ticket
+List all database tables	@Ticket
+Where is ticket_requests used?	@RetrySafeTicketCreator.create
+Which method checks the idempotency key?	@RetrySafeTicketCreator.create
+How are duplicate tickets prevented?	@RetrySafeTicketCreator.create
+What happens if I retry a ticket?	@RetrySafeTicketCreator.create
+Explain ticket creation	@TicketServiceImpl.create
+Who calls RetrySafeTicketCreator.create?	@PortfolioController.create
+Explain PortfolioController.create	@RetrySafeTicketCreator.create
+Show me the APIs	@TicketController.create
+
+What happens in FakeRefundController.process?	!
+Where is GhostPaymentService used?	!
+Explain MissingDao.findById	!
+What does ImaginaryController do?	!
+Where is UNKNOWN_CUSTOMER_TABLE used?	!
+
+Which services failed?	Inventory
+Show logs	ERROR
+Why did Payment fail?	INR
+What is the fix?	INR
+Which service is healthy?	Catalog
+Is Catalog up?	Catalog
+What went wrong?	Payment
+Show failed services	Inventory
+Give me RCA	Payment
+Service health	Catalog
+
+Show rm_asset_master where asset_id = 100245	#node-245
+Get me all the details from RM_ASSET_MASTER where asset ID is 100245.	#node-245
+Show rm_asset_master where asset id is 100245	#node-245
+Show me asset 100245	#node-245
+Get asset ID 100245	#node-245
+Show asset details for ID 100245	#node-245
+Give me data of this table	#node-1
+Count assets by status in rm_asset_master	#225
+Show rm_asset_master where unknown_column = 1	unknown_column
+Show missing_table	missing_table
+
+How is the weather?	Which city
+Who built DevIntel?	verify
+Which database does DevIntel use?	PostgreSQL
+How does DevIntel index Java?	compiler
+Explain DevIntel architecture	Spring Boot
+What is your tech stack?	Spring Boot
+How does your SQL validation work?	100 rows
+Which LLM powers DevIntel?	qwen
+Does DevIntel use Kafka?	verify
+How was DevIntel made?	Spring Boot
+
+Explain TicketServiceImpl.create	Static decision flow

@@ -25,6 +25,7 @@ class BuildGuideTest {
                 SourceRepository.class.getClassLoader(),
                 new Class<?>[] {SourceRepository.class},
                 (proxy, method, args) -> {
+                  if (method.getName().equals("revision")) return 0L;
                   if (method.getName().equals("findAll")) return imported;
                   throw new AssertionError(method);
                 });
