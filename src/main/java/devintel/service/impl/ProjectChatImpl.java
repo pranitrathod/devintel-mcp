@@ -28,6 +28,7 @@ public class ProjectChatImpl implements ProjectChat {
   private final Target target;
   private final IncidentMonitor monitor;
   private final WeatherService weather;
+  private final BuildGuide guide;
 
   private record Topic(
       long revision, String question, List<String> tables, String key, String value) {}
@@ -40,7 +41,9 @@ public class ProjectChatImpl implements ProjectChat {
       SqlService sql,
       Target target,
       IncidentMonitor monitor,
-      WeatherService weather) {
+      WeatherService weather,
+      BuildGuide guide) {
+    this.guide = guide;
     this.monitor = monitor;
     this.weather = weather;
     this.repository = repository;
@@ -58,6 +61,13 @@ public class ProjectChatImpl implements ProjectChat {
   }
 
   public ChatReply ask(String question, HttpSession session) {
+    boolean aboutBuild =
+        BuildGuide.matches(question, Boolean.TRUE.equals(session.getAttribute("buildTopic")));
+    session.setAttribute("buildTopic", aboutBuild);
+    if (aboutBuild) {
+      session.removeAttribute("incidentTopic");
+      return guide.answer(question);
+    }
     var units = repository.findAll();
     var project = new ProjectContext(units);
     var prior = (Topic) session.getAttribute(KEY);

@@ -2,6 +2,12 @@
 
 Import a Java project once in **Ask DevIntel**. In the same conversation you can ask how it works, look up PostgreSQL records, and compare the results with source files. The reader account and allowed tables are configured by the person running the app. Cloning a repository grants no database access.
 
+## Verify what DevIntel says about itself
+
+Ask “How was DevIntel built?” and then “Which model does it use?” Expand **Source references** to inspect the cited methods. The **Build guide** pairs reviewed explanations with methods parsed from Java sources bundled by Maven. It reads the configured model name, which does not guarantee that Ollama is running. It works without an import and leaves the active project unchanged.
+
+Use “Code: explain OrderDao.lookup” to switch explicitly to imported code, or “General: explain dependency injection” for an ungrounded local model answer. Topic selection is rule-based. The guide covers architecture, indexing, model integration, SQL safeguards and monitoring. Unsupported details can return an evidence warning. Treat generated explanations as interpretations and verify them against the excerpts.
+
 ## Incident monitor and general chat
 
 Open **Incident monitor** without importing a project. The demo runs three in-process checks every 15 seconds. Payment validates an invalid currency, Inventory requests five units when three are available, and Catalog finds its SKU. Choose **Apply demo fixes** to retry with INR and two units. **Reproduce failures** restores the bad inputs. These are controlled transactions. No production data changes.
