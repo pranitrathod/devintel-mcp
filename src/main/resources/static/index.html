@@ -77,8 +77,12 @@
     <div id="checks"></div>
     <h3 id="analysisHeading">Findings</h3>
     <div id="findings"></div>
-    <h3>Event log</h3>
-    <p>State changes only · Latest first · Cleared on server restart</p>
+    <div class="logBar">
+      <h3>Event log</h3>
+      <label><input type="checkbox" id="failuresOnly" disabled> Failures only</label>
+      <button id="downloadLog" class="secondary" data-icon="download" disabled>Download log</button>
+    </div>
+    <p class="logNote"><span id="eventCount"></span> · State changes only · Latest first · Cleared on restart</p>
     <div id="events"></div>
   </section>
   <section id="source" class="tool" hidden>

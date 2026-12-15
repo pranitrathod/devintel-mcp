@@ -18,6 +18,8 @@ Open **Incident monitor** without importing a project. Synthetic monitoring runs
 
 Ask “Which services failed? Show logs and RCA” in **Ask DevIntel**. The monitor uses the check results and deterministic explanations. The server logs transitions and retains the last 60 events in memory until restart. Read them with `GET /api/incidents`. Scenario controls use `POST /api/incidents/recover` and `POST /api/incidents/reproduce`.
 
+In **Incident monitor → Event log**, choose **Failures only** and **Download log** to save the visible selection as a UTF-8 .log file. It includes UTC timestamps, service, level, observation, available file and method locations, code, cause and suggested action. Clear the filter to include recoveries. Export before restart. Synthetic exceptions use the application stack frame, and rule rejections use the matching condition in the bundled Java source. HTTP failures point to the local probe. They cannot identify a remote failure line.
+
 For real checks, configure three authorized loopback GET health endpoints in PowerShell before startup. Substitute the actual names and ports. The following example starts no additional services.
 
 ```powershell

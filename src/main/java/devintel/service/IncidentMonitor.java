@@ -25,9 +25,37 @@ public class IncidentMonitor {
 
   private Instant checkedAt;
 
-  public record Check(String service, boolean up, String observation, String cause, String fix) {}
+  public record Check(
+      String service,
+      boolean up,
+      String observation,
+      String cause,
+      String fix,
+      FailureSite source) {
+    public Check(String service, boolean up, String observation, String cause, String fix) {
+      this(service, up, observation, cause, fix, null);
+    }
+  }
 
-  public record Event(Instant time, String service, String level, String message) {}
+  public record Event(
+      Instant time,
+      String service,
+      String level,
+      String message,
+      String cause,
+      String fix,
+      FailureSite source) {
+    String summary() {
+      return time
+          + " "
+          + level
+          + " "
+          + service
+          + " "
+          + message
+          + (source == null ? "" : " · " + source.location());
+    }
+  }
 
   public record Snapshot(
       Instant checkedAt, boolean demo, boolean faults, List<Check> checks, List<Event> history) {}
@@ -44,7 +72,8 @@ public class IncidentMonitor {
           "IllegalArgumentException at Currency.getInstance(" + currency + ")",
           "Checkout supplied a two-letter country code to the ISO 4217 currency validator.",
           "Map India to INR at checkout and validate the currency before submitting payment. Retry"
-              + " the validation.");
+              + " the validation.",
+          FailureSite.fromException(e));
     }
   }
 
@@ -60,7 +89,8 @@ public class IncidentMonitor {
               + (requested - available)
               + " units. The stock check correctly rejected it.",
           "Refresh availability and reduce the requested quantity or replenish stock before"
-              + " retrying.");
+              + " retrying.",
+          FailureSite.rule("inventory", "if (requested > available)"));
     }
     return new Check(
         "Inventory", true, "Stock check passed for " + requested + " units of SKU-42", "", "");
@@ -75,7 +105,8 @@ public class IncidentMonitor {
             false,
             "SKU_NOT_FOUND",
             "SKU-42 is missing from the catalog.",
-            "Restore the catalog entry.");
+            "Restore the catalog entry.",
+            FailureSite.rule("catalog", "boolean present = STOCK.containsKey("));
   }
 
   @Scheduled(fixedDelay = 15000)
@@ -88,15 +119,25 @@ public class IncidentMonitor {
       if (previous.filter(check::equals).isPresent()) continue;
       String level = check.up() ? "INFO" : "ERROR";
       String message =
-          (check.up() && previous.isPresent() ? "Recovered • " : "") + check.observation();
-      history.addFirst(new Event(checkedAt, check.service(), level, message));
+          (check.up() && previous.isPresent() && !previous.get().up() ? "Recovered • " : "")
+              + check.observation();
+      history.addFirst(
+          new Event(
+              checkedAt,
+              check.service(),
+              level,
+              message,
+              check.cause(),
+              check.fix(),
+              check.source()));
       if (history.size() > 60) history.removeLast();
       var entry = check.up() ? log.atInfo() : log.atError();
       entry.log(
-          "monitor={} service={} result={}",
+          "monitor={} service={} result={} source={}",
           endpoints.configured() ? "http" : "synthetic",
           check.service(),
-          message);
+          message,
+          check.source() == null ? "-" : check.source().location());
     }
     checks = current;
   }
@@ -151,6 +192,12 @@ public class IncidentMonitor {
                     c.service()
                         + (c.up() ? " • Passed — " : " • Failed — ")
                         + c.observation()
+                        + (c.source() == null
+                            ? ""
+                            : (snapshot.demo() ? "\nSource · " : "\nLocal probe · ")
+                                + c.source().location()
+                                + "\n"
+                                + c.source().code())
                         + (c.up()
                             ? ""
                             : (snapshot.demo() ? "\nRoot cause — " : "\nObservation — ")
@@ -160,13 +207,16 @@ public class IncidentMonitor {
             .collect(Collectors.joining("\n\n"));
     if (details.isEmpty()) details = healthyOnly ? "No checks passed." : "All checks passed.";
     if (question.matches("(?is).*\\blogs?\\b.*")) {
+      boolean errorsOnly = question.matches("(?is).*\\b(errors?|failures?|failed)\\b.*");
+      String recent =
+          snapshot.history().stream()
+              .filter(e -> !errorsOnly || e.level().equals("ERROR"))
+              .filter(e -> names.isEmpty() || names.contains(e.service()))
+              .limit(10)
+              .map(Event::summary)
+              .collect(Collectors.joining("\n"));
       details +=
-          "\n\nRecent events\n"
-              + snapshot.history().stream()
-                  .filter(e -> names.isEmpty() || names.contains(e.service()))
-                  .limit(10)
-                  .map(e -> e.time() + " " + e.level() + " " + e.service() + " " + e.message())
-                  .collect(Collectors.joining("\n"));
+          "\n\nRecent events\n" + (recent.isBlank() ? "No matching events retained." : recent);
     }
     return (snapshot.demo() ? "Synthetic checks at " : "HTTP checks at ")
         + snapshot.checkedAt()

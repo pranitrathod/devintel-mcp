@@ -7,6 +7,7 @@ function add(parent,tag,text,style) {
   return item;
 }
 const paths={
+  download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   pulse:'M2 12h5l3-9 4 18 3-9h5',
   panel:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16',
   layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
@@ -452,6 +453,82 @@ window.addEventListener('offline',()=>{
   workspace();
 });
 
+let logSnapshot=null;
+const failureFilter=select('#failuresOnly');
+const downloadLog=select('#downloadLog');
+
+function sourceLabel(source,synthetic){
+  if(!source)return 'Source location unavailable';
+  const file=(source.file||'Unknown file')+(source.line>0?':'+source.line:'');
+  return (synthetic?'Source':'Local probe')+' · '+file+' · '+source.method+'()';
+}
+
+function showFailureLine(parent,source,synthetic){
+  const line=add(parent,'div',null,'failureLine');
+  add(line,'span',sourceLabel(source,synthetic));
+  if(source?.code)add(line,'code',source.code);
+}
+
+function visibleEvents(){
+  return (logSnapshot?.history||[]).filter(e=>!failureFilter.checked||e.level==='ERROR');
+}
+
+function renderLog(){
+  const events=select('#events');
+  const rows=visibleEvents();
+  events.replaceChildren();
+  downloadLog.disabled=!rows.length;
+  failureFilter.disabled=!logSnapshot;
+  select('#eventCount').textContent=logSnapshot?rows.length+' of '+logSnapshot.history.length+' retained events':'';
+  if(!logSnapshot)return;
+  if(!rows.length)add(events,'p','No matching events in the retained history.');
+  for(const event of rows){
+    const row=add(events,'div');
+    const stamp=add(row,'time',new Date(event.time).toLocaleString());
+    stamp.dateTime=stamp.title=event.time;
+    add(row,'b',event.level,event.level==='ERROR'?'failed':'passed');
+    const info=add(row,'div',null,'eventInfo');
+    add(info,'strong',event.service);
+    add(info,'code',event.message);
+    if(event.level==='ERROR'){
+      showFailureLine(info,event.source,logSnapshot.demo);
+      const details=add(info,'details');
+      add(details,'summary',logSnapshot.demo?'Root cause and suggested fix':'Observation and next step');
+      add(details,'p',event.cause);
+      add(details,'p',event.fix);
+    }
+  }
+}
+failureFilter.onchange=renderLog;
+
+// Export the displayed snapshot. A background poll must not change the selected rows mid-download.
+downloadLog.onclick=()=>{
+  const rows=visibleEvents();
+  if(!logSnapshot||!rows.length)return;
+  const synthetic=logSnapshot.demo;
+  const lines=['DevIntel | '+(synthetic?'Synthetic transactions':'HTTP health checks'),
+    'Checked through '+logSnapshot.checkedAt+' | UTC | newest first | '+rows.length+' events',
+    failureFilter.checked?'Failures only':'All retained state changes'];
+  if(!synthetic)lines.push('Code locations identify the DevIntel probe. Remote source and stack traces are unavailable.');
+  for(const event of rows){
+    lines.push('',event.time+' '+event.level+' '+event.service+' | '+event.message);
+    if(event.level==='ERROR'){
+      lines.push(sourceLabel(event.source,synthetic));
+      if(event.source?.code)lines.push('  '+event.source.code);
+      lines.push((synthetic?'Root cause: ':'Observation: ')+event.cause,
+        (synthetic?'Suggested fix: ':'Next step: ')+event.fix);
+    }
+  }
+  const blob=new Blob([lines.join('\r\n')+'\r\n'],{type:'text/plain;charset=utf-8'});
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download='devintel-'+(failureFilter.checked?'failures':'events')+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.log';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+
 function renderMonitor(snapshot){
   const synthetic=snapshot.demo===true;
   select('.monitorMode').textContent=(synthetic?'Synthetic transactions':'HTTP health checks')+' · 15 s between rounds';
@@ -464,13 +541,11 @@ function renderMonitor(snapshot){
   select('#analysisHeading').textContent=synthetic?'Failure analysis':'Observations and next steps';
   const checks=select('#checks');
   const findings=select('#findings');
-  const events=select('#events');
   const time=value=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const failed=snapshot.checks.filter(check=>!check.up);
   select('#checkTime').textContent=failed.length+' failed · '+(snapshot.checks.length-failed.length)+' passed · Checked '+time(snapshot.checkedAt);
   checks.replaceChildren();
   findings.replaceChildren();
-  events.replaceChildren();
   for(const check of snapshot.checks){
     const card=add(checks,'div',null,check.up?'passed':'failed');
     add(card,'small',check.up?'●  PASSED':'●  FAILED');
@@ -479,18 +554,16 @@ function renderMonitor(snapshot){
     if(!check.up){
       const report=add(findings,'div');
       add(report,'b',check.service);
+      showFailureLine(report,check.source,synthetic);
       add(report,'p',check.cause);
       add(report,'small',synthetic?'Suggested fix':'Next step');
       add(report,'p',check.fix);
     }
   }
   if(!failed.length)add(findings,'p','All three checks passed. Earlier failures remain in the log.');
-  for(const event of snapshot.history){
-    const row=add(events,'div');
-    add(row,'time',time(event.time));
-    add(row,'b',event.level,event.level==='ERROR'?'failed':'passed');
-    add(row,'code',event.service+' · '+event.message);
-  }
+  const changed=logSnapshot?.demo!==snapshot.demo||JSON.stringify(logSnapshot?.history)!==JSON.stringify(snapshot.history);
+  logSnapshot=snapshot;
+  if(changed)renderLog();
 }
 let refreshing=false;
 async function refreshMonitor(action=''){
@@ -507,7 +580,9 @@ async function refreshMonitor(action=''){
     select('#recover').hidden=select('#reproduce').hidden=true;
     select('#investigate').disabled=true;
     select('#checkTime').textContent='Status unavailable. '+error.message;
-    for(const id of ['#checks','#findings','#events'])select(id).replaceChildren();
+    logSnapshot=null;
+    renderLog();
+    for(const id of ['#checks','#findings'])select(id).replaceChildren();
   }finally{
     buttons.forEach(button=>button.disabled=false);
     refreshing=false;

@@ -56,25 +56,33 @@ public class HealthEndpoints {
           "Health endpoint returned a non-success status. Internal cause unconfirmed.",
           status < 500
               ? "Verify the configured health path and access policy."
-              : "Inspect service logs at the check time and test downstream dependencies.");
+              : "Inspect service logs at the check time and test downstream dependencies.",
+          FailureSite.probe());
     } catch (HttpTimeoutException e) {
       return new Check(
           name,
           false,
           "HTTP timeout",
           "The endpoint missed the probe deadline. Internal cause unconfirmed.",
-          "Check response latency and blocked request threads.");
+          "Check response latency and blocked request threads.",
+          FailureSite.probe());
     } catch (IOException e) {
       return new Check(
           name,
           false,
           e instanceof java.net.ConnectException ? "Connection failed" : "Health request failed",
           "Unable to reach the health endpoint. Process state unknown.",
-          "Check the listening port, service process and TLS configuration.");
+          "Check the listening port, service process and TLS configuration.",
+          FailureSite.probe());
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return new Check(
-          name, false, "Check interrupted", "Service state unknown.", "Retry the probe.");
+          name,
+          false,
+          "Check interrupted",
+          "Service state unknown.",
+          "Retry the probe.",
+          FailureSite.probe());
     }
   }
 }
