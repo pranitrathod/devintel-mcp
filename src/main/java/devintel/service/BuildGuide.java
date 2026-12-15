@@ -65,6 +65,11 @@ public class BuildGuide {
   public ChatReply answer(String question) {
     String q = question.toLowerCase(Locale.ROOT).strip().replaceAll("(?U)\\s+", " ");
     var response = new Explanation(evidence());
+    if (q.matches("who (built|created|made|developed) dev[ -]?intell?(?:ai)?[?.! ]*")
+        && response.index.get("pom.xml").body.contains("<name>Pranit Rathod</name>")) {
+      response.add("DevIntel was developed by Pranit Rathod.", "pom.xml");
+      return response.reply();
+    }
     // Check named technologies against the actual Maven file before accepting a premise.
     var dependency =
         Pattern.compile(

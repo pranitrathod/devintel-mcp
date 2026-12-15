@@ -32,7 +32,16 @@ class BuildGuideTest {
     var target = new Target("localhost", 5432, "assets", "inventory", "reader", "", Set.of());
     var chat =
         new ProjectChatImpl(
-            repository, new EvidenceSearch(), null, null, null, target, null, null, guide);
+            repository,
+            new EvidenceSearch(),
+            null,
+            null,
+            null,
+            target,
+            null,
+            null,
+            guide,
+            "Pranit");
     var session = new MockHttpSession();
     assertEquals(2, chat.workspace().declarations());
     for (String q :
@@ -61,10 +70,37 @@ class BuildGuideTest {
   }
 
   @Test
-  void unsupportedClaimsAndTopicSwitches() {
+  void answersFromProfileEvenWithoutOllamaOrAnIndex() {
+    var session = new MockHttpSession();
+    var chat =
+        new ProjectChatImpl(null, null, null, null, null, null, null, null, null, "  Asha  ");
     for (String q :
         List.of(
-            "Who built DevIntel?",
+            "Whats my name?",
+            "What's my name?",
+            "WHAT’S MY NAME??",
+            "Who am I?",
+            "General: tell me my name",
+            "DevIntell, what is my name?",
+            "Do you remember my name?",
+            "what   is my name")) {
+      assertEquals("Your name is Asha.", chat.ask(q, session).answer(), q);
+    }
+    assertEquals(
+        "I only have your display name, Asha.",
+        chat.ask("What is my full name?", session).answer());
+    var empty = new ProjectChatImpl(null, null, null, null, null, null, null, null, null, " ");
+    assertTrue(empty.ask("Whats my name?", session).answer().contains("don't know"));
+  }
+
+  @Test
+  void unsupportedClaimsAndTopicSwitches() {
+    var credit = guide.answer("Who built DevIntel?");
+    assertTrue(credit.answer().contains("Pranit Rathod"));
+    assertEquals("pom.xml", credit.evidence().getFirst().path);
+    for (String q :
+        List.of(
+            "Who funded DevIntel?",
             "How much revenue does DevIntel make?",
             "Does DevIntel use Kafka?",
             "How was DevIntel built using Redis?"))

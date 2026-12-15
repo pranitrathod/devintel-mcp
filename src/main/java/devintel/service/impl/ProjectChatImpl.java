@@ -12,6 +12,7 @@ import devintel.util.*;
 import jakarta.servlet.http.HttpSession;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -29,6 +30,12 @@ public class ProjectChatImpl implements ProjectChat {
   private final IncidentMonitor monitor;
   private final WeatherService weather;
   private final BuildGuide guide;
+  private final String displayName;
+  private static final Pattern PROFILE_QUESTION =
+      Pattern.compile(
+          "(?iu)^(?:general:\\s*)?(?:(?:hey|hi|hello)[, ]+)?(?:what(?: is|['’]?s) my (?:full |first"
+              + " |display )?name|who am i|(?:do you know|do you remember|tell me|can you tell"
+              + " me|can you remember|remember) my name|what do you call me)[?.! ]*$");
 
   private record Topic(
       long revision, String question, List<String> tables, String key, String value) {}
@@ -42,7 +49,9 @@ public class ProjectChatImpl implements ProjectChat {
       Target target,
       IncidentMonitor monitor,
       WeatherService weather,
-      BuildGuide guide) {
+      BuildGuide guide,
+      @Value("${devintel.display-name:}") String displayName) {
+    this.displayName = displayName.strip();
     this.guide = guide;
     this.monitor = monitor;
     this.weather = weather;
@@ -76,7 +85,8 @@ public class ProjectChatImpl implements ProjectChat {
         target.database + "." + target.schema,
         project.tables(),
         project.revision,
-        target.tables.contains("rm_asset_master"));
+        target.tables.contains("rm_asset_master"),
+        displayName);
   }
 
   public ChatReply ask(String question, HttpSession session) {
@@ -91,6 +101,18 @@ public class ProjectChatImpl implements ProjectChat {
       throw new Problem(
           "This workspace is read-only. Ask for records or use Code: to inspect a write"
               + " operation.");
+    // A local profile is a display preference, not proof of identity.
+    String normalized = question.replaceAll("(?U)\\s+", " ");
+    if (PROFILE_QUESTION.matcher(normalized).matches()) {
+      session.removeAttribute("incidentTopic");
+      session.removeAttribute("buildTopic");
+      if (displayName.isBlank())
+        return plain(
+            "I don't know your name yet. Set DEVINTEL_DISPLAY_NAME before starting DevIntel.");
+      if (normalized.matches("(?i).*\\bfull name.*") && !displayName.contains(" "))
+        return plain("I only have your display name, " + displayName + ".");
+      return plain("Your name is " + displayName + ".");
+    }
     boolean aboutBuild =
         BuildGuide.matches(question, Boolean.TRUE.equals(session.getAttribute("buildTopic")));
     session.setAttribute("buildTopic", aboutBuild);
@@ -128,10 +150,11 @@ public class ProjectChatImpl implements ProjectChat {
       String reply =
           model.ask(
               "Give the answer first. Default to one to three short sentences. Skip introductions,"
-                  + " restating the question and generic advice. Use one concrete example when"
-                  + " useful. You are a local model without live data, source code, incident"
-                  + " reports or database access in this mode. Never invent current facts or"
-                  + " project details. For workspace questions suggest the Code: prefix.",
+                  + " restating the question and generic advice. Never guess personal details or"
+                  + " use placeholders like [Your Name]. Use one concrete example when useful. You"
+                  + " are a local model without live data, source code, incident reports or"
+                  + " database access in this mode. Never invent current facts or project details."
+                  + " For workspace questions suggest the Code: prefix.",
               question.replaceFirst("(?i)^general: *", ""));
       return plain("General answer • Local Ollama\n" + reply);
     }

@@ -11,8 +11,9 @@
 <body>
 <div id="shade" hidden></div>
 <aside id="rail">
-  <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="#56edcc" d="m17 1 16 8-16 8L1 9Z"/><path fill="#29bdaa" d="m1 13 16 8 16-8v5l-16 8-16-8Z"/><path fill="#207f80" d="m1 22 16 8 16-8v4l-16 8-16-8Z"/></svg>DevIntel<button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
+  <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="#56edcc" d="m17 1 16 8-16 8L1 9Z"/><path fill="#29bdaa" d="m1 13 16 8 16-8v5l-16 8-16-8Z"/><path fill="#207f80" d="m1 22 16 8 16-8v4l-16 8-16-8Z"/></svg><div class="brandText">DevIntel<small>Developed for Developers</small></div><button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
   <button id="clear" class="primary" data-icon="plus">New chat<kbd>Ctrl K</kbd></button>
+  <div class="railScroll">
   <h2>Project</h2>
   <button id="active" class="project" data-import><span class="tile" data-icon="folder"></span><span class="projectLabel"><b id="projectName">Source index</b><small id="status">Checking index…</small></span><span data-icon="swap"></span></button>
   <button class="link" data-import data-icon="folderPlus">Import project</button>
@@ -25,9 +26,14 @@
     <button data-view="sql" data-icon="terminal">SQL workspace</button>
   </nav>
   <div id="recent" hidden><h2>Recent prompts</h2><div id="history"></div></div>
+  </div>
   <div class="railEnd">
     <button class="link" id="help" data-icon="help">Quick guide</button>
-    <div class="account"><span class="tile" data-icon="laptop"></span><div><b>Database target</b><small id="target">Loading…</small></div></div>
+    <div class="account">
+      <span class="tile" id="avatar" aria-hidden="true">?</span>
+      <div><b id="displayName">Local user</b><small>Workspace user</small></div>
+    </div>
+    <div class="credit">Developed by <strong>Pranit Rathod</strong></div>
   </div>
 </aside>
 <main>
@@ -85,6 +91,7 @@
   <section id="database" class="tool" hidden>
     <span class="tile" data-icon="database"></span><h1>Database explorer</h1>
     <p>Inspect tables, views, keys and indexes available to the configured reader.</p>
+    <p class="dbTarget">Database and schema <code id="target">Loading…</code></p>
     <form id="schema"><button class="primary" data-icon="refresh">Connect &amp; refresh</button></form><article></article>
   </section>
   <section id="sql" class="tool" hidden>

@@ -4,6 +4,8 @@
 
 Import a Java project once in **Ask DevIntel**. In the same conversation you can ask how it works, look up PostgreSQL records, and compare the results with source files. The reader account and allowed tables are configured by the person running the app. Cloning a repository grants no database access.
 
+The single-user sidebar and name questions use the same local display name, **Pranit** by default. Set `$env:DEVINTEL_DISPLAY_NAME = "Your preferred name"` before startup to change it. This is a display preference shared by all tabs, independent of the developer credit. It provides no authentication.
+
 ## Verify what DevIntel says about itself
 
 Ask “How was DevIntel built?” and then “Which model does it use?” Expand **Source references** to inspect the cited methods. The **Build guide** pairs reviewed explanations with methods parsed from Java sources bundled by Maven. It reads the configured model name, which does not guarantee that Ollama is running. It works without an import and leaves the active project unchanged.

@@ -260,6 +260,8 @@ async function workspace(importedName){
       : 'Import a project for code questions, or ask about service checks.';
     statusLine.textContent=info.declarations?info.declarations+' declarations':'No active index';
     select('#target').textContent=info.database;
+    select('#displayName').textContent=info.displayName||'Local user';
+    select('#avatar').textContent=Array.from(info.displayName||'?')[0].toUpperCase();
     health.textContent='API online';
     health.classList.add('online');
   }catch(error){
@@ -270,6 +272,7 @@ async function workspace(importedName){
     health.classList.remove('online');
     select('#askHint').textContent='Reconnect to the server to ask a question.';
     statusLine.textContent='Index unavailable';
+    select('#target').textContent='Unavailable';
     notify(error.message);
   }
 }

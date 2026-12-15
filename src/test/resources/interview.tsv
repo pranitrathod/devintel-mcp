@@ -50,7 +50,7 @@ Show rm_asset_master where unknown_column = 1	unknown_column
 Show missing_table	missing_table
 
 How is the weather?	Which city
-Who built DevIntel?	verify
+Who built DevIntel?	Pranit Rathod
 Which database does DevIntel use?	PostgreSQL
 How does DevIntel index Java?	compiler
 Explain DevIntel architecture	Spring Boot
