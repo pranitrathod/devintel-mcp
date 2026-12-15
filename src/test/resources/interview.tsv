@@ -9,6 +9,8 @@ How does this project work?	@HelpDeskApplication
 Explain HelpDesk	@HelpDeskApplication
 What does HelpDesk do?	@HelpDeskApplication
 Give me a project overview	@HelpDeskApplication
+Explain me this project in simple words	create a ticket
+Explain HelpDesk in simple terms	add a comment
 
 Which tables are used?	@Ticket
 List all database tables	@Ticket

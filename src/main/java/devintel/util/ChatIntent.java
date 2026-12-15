@@ -24,11 +24,13 @@ public record ChatIntent(String code, String data) {
     for (String part : SPLIT.split(text)) {
       String clause = part.strip();
       if (clause.isEmpty()) continue;
-      if (clause.matches("(?is)^explain\\s+(select|with)\\b.*")
-          || READ.matcher(clause).find()
-              && !CODE.matcher(clause).find()
-              && !clause.matches(
-                  "(?i).*\\b(list|show|give|get) (me )?(all |the )?(database )?tables[?. ]*")) {
+      if (!isOverview(clause)
+          && (clause.matches("(?is)^explain\\s+(select|with)\\b.*")
+              || READ.matcher(clause).find()
+                  && !CODE.matcher(clause).find()
+                  && !clause.matches(
+                      "(?i).*\\b(list|show|give|get) (me )?(all |the )?(database )?tables[?."
+                          + " ]*"))) {
         if (data != null) {
           if (clause.matches("(?i)^show [a-z_., ]+$")) data += ". " + clause;
           else throw new Problem("Ask for one result set at a time or specify a join.");
@@ -39,11 +41,38 @@ public record ChatIntent(String code, String data) {
     return new ChatIntent(code, data);
   }
 
+  private static final String PROJECT =
+      "(?:(?:this|the|my|our|an?) )?(?:(?:imported|entire|whole|current|github|java)"
+          + " )*(?:project|application|app|repo(?:sitory)?|code ?base)";
+  private static final String PURPOSE =
+      "(?i)(?:(?:can|could|would) you |please |help me"
+          + " )*(?:(?:explain|describe|summari[sz]e|understand|walk me through|tell me about|give"
+          + " me (?:a |an )?(?:brief |short |quick )?(?:summary|overview|explanation|description)"
+          + " of)(?: (?:to )?me)? %s(?: to me| and (?:its )?architecture| is about)?|what (?:does"
+          + " %s do|is %s(?: about| for| used for)?|(?:is )?the purpose of %s|problem does %s"
+          + " solve)|how (?:does )?%s works?|how is %s (?:built|structured|designed|organized))";
+
+  static boolean asksAbout(String question, String subject) {
+    String q =
+        question
+            .strip()
+            .replaceAll("(?U)\\s+", " ")
+            .replaceFirst("(?i)[?.! ]+$", "")
+            .replaceFirst(
+                "(?i)[, ]+(?:in (?:very )?(?:simple|plain|easy|layman['’]?s?)"
+                    + " (?:words|terms|language|english)|simply|briefly|in short|like i(?: am|'m)"
+                    + " (?:five|5)|for (?:a )?beginner)$",
+                "");
+    return q.matches(PURPOSE.replace("%s", subject));
+  }
+
+  static boolean isOverview(String question) {
+    return asksAbout(question, PROJECT)
+        || question.matches("(?is).*\\b(architecture|overview)\\b.*")
+        || question.matches("(?i)how does it work[?.! ]*");
+  }
+
   public boolean overview() {
-    return code != null
-        && code.matches(
-            "(?is).*(architecture|overview|what does this (app|project|repo).*|how (does"
-                + " )?(this|the|it) (project |application |app |repo )?works?|explain (this|the)"
-                + " (project|application|repo)|how is (this|the) project.*).*");
+    return code != null && isOverview(code);
   }
 }

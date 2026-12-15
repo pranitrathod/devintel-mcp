@@ -40,13 +40,38 @@ public final class ProjectContext {
             .filter(n -> n.length() >= 3)
             .toList();
     return mentioned(question, names).stream()
-        .anyMatch(
-            name ->
-                question.matches(
-                    "(?i)(?:please )?(what does|what is|overview of|how does|explain|describe|tell"
-                        + " me about) "
-                        + Pattern.quote(name)
-                        + "(?: do| work| project| architecture)?[?.! ]*"));
+        .anyMatch(name -> ChatIntent.asksAbout(question, Pattern.quote(name) + "(?: project)?"));
+  }
+
+  public Overview brief() {
+    return new ProjectBrief().describe(source, endpoints(), null);
+  }
+
+  public Optional<Overview> classBrief(String question) {
+    var names =
+        new HashSet<>(Arrays.asList(question.toLowerCase(Locale.ROOT).split("[^a-z0-9_$]+")));
+    var classes =
+        source.stream()
+            .filter(
+                u ->
+                    !u.symbol.contains(".")
+                        && names.contains(u.symbol.toLowerCase(Locale.ROOT))
+                        && asksAboutClass(question, u.symbol))
+            .toList();
+    if (classes.size() != 1) return Optional.empty();
+    var type = classes.getFirst();
+    var methods =
+        endpoints().stream()
+            .filter(u -> u.path.equals(type.path) && u.symbol.startsWith(type.symbol + "."))
+            .toList();
+    if (methods.isEmpty()) return Optional.empty();
+    return Optional.of(new ProjectBrief().describe(methods, methods, type));
+  }
+
+  private boolean asksAboutClass(String question, String symbol) {
+    return ChatIntent.asksAbout(
+        question.replaceFirst("(?i) for (?:a |the )?user[?.! ]*$", ""),
+        "(?:the )?" + Pattern.quote(symbol));
   }
 
   public List<SourceUnit> endpoints() {
@@ -78,7 +103,7 @@ public final class ProjectContext {
         .toList();
   }
 
-  public record Overview(String text, List<SourceUnit> evidence) {}
+  public record Overview(String text, List<SourceUnit> evidence, boolean needsExplanation) {}
 
   /** Derive each role directly from the declaration and cite representative classes. */
   public Overview overview() {
@@ -137,7 +162,7 @@ public final class ProjectContext {
     text.append("\n")
         .append(summary())
         .append("\nActive profiles and runtime paths are unverified.");
-    return new Overview(text.toString(), List.copyOf(refs));
+    return new Overview(text.toString(), List.copyOf(refs), false);
   }
 
   private void role(

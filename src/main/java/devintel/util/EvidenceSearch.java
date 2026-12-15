@@ -12,6 +12,12 @@ public class EvidenceSearch {
   private static final Set<String> IGNORED =
       Set.of(
           "the",
+          "for",
+          "simple",
+          "words",
+          "terms",
+          "plain",
+          "english",
           "are",
           "and",
           "sql",
@@ -81,6 +87,13 @@ public class EvidenceSearch {
             .filter(t -> t.length() > 2 && !IGNORED.contains(t))
             .distinct()
             .toList();
+    var identifiers =
+        new HashSet<>(Arrays.asList(normalized.replaceAll("[.]+$", "").split("[^a-z0-9_$.]+")));
+    // A domain word like "ticket" in "ticket creation" is not an explicit class request.
+    identifiers.removeIf(
+        word ->
+            !word.matches(
+                ".*(controller|repository|service|serviceimpl|dao|client|handler|manager|processor|factory|mapper|validator)$"));
     var bySymbol = new HashMap<String, List<SourceUnit>>();
     var ranks = new HashMap<SourceUnit, Double>();
     boolean tableQuestion = question.toLowerCase(Locale.ROOT).contains("table");
@@ -111,6 +124,7 @@ public class EvidenceSearch {
       if (u.path.contains("src/test/") && !question.toLowerCase(Locale.ROOT).contains("test"))
         score *= 0.15;
       if (normalized.contains(symbol) && u.symbol.contains(".")) score += 35;
+      if (identifiers.contains(symbol) && !symbol.contains(".") && symbol.length() > 3) score += 40;
       ranks.put(u, score);
     }
     Comparator<SourceUnit> best =
@@ -143,6 +157,21 @@ public class EvidenceSearch {
             .toList();
     if (!exact.isEmpty()) seeds = exact;
     var found = new LinkedHashSet<>(seeds);
+    var first = seeds.getFirst();
+    if (!first.symbol.contains(".") && identifiers.contains(normalize(first.symbol))) {
+      found.clear();
+      found.add(first);
+      units.stream()
+          .filter(
+              u ->
+                  u.path.equals(first.path)
+                      && u.symbol.startsWith(first.symbol + ".")
+                      && !u.symbol.endsWith(".<init>"))
+          .sorted(best)
+          .limit(7)
+          .forEach(found::add);
+      found.addAll(seeds);
+    }
     var queue = new ArrayDeque<>(seeds);
     while (!queue.isEmpty() && found.size() < 18) {
       var current = queue.remove();

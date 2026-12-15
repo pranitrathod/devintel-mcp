@@ -21,6 +21,29 @@ public final class SourceFlow {
     return members(unit, CALLS).contains(name);
   }
 
+  public static String fallback(List<SourceUnit> evidence) {
+    var first = evidence.getFirst();
+    if (first.body.matches("(?s).*@\\w*Mapping\\b.*")) {
+      String trace = controller(evidence);
+      if (!trace.isEmpty()) return trace;
+    }
+    var calls = members(first, CALLS).stream().distinct().limit(4).toList();
+    if (!calls.isEmpty())
+      return "From the code, `" + first.symbol + "` calls " + String.join(", ", calls) + ". [1]";
+    var methods = new ArrayList<String>();
+    for (int i = 1; i < evidence.size(); i++) {
+      var unit = evidence.get(i);
+      if (unit.path.equals(first.path) && unit.symbol.startsWith(first.symbol + "."))
+        methods.add(unit.symbol + " [" + (i + 1) + "]");
+    }
+    if (!methods.isEmpty())
+      return "`" + first.symbol + "` [1] defines " + String.join(", ", methods) + ".";
+    return "I found `"
+        + first.symbol
+        + "` [1], but the retrieved code doesn't establish the answer. Try naming a specific method"
+        + " or API.";
+  }
+
   public static String controller(List<SourceUnit> evidence) {
     var entry = evidence.getFirst();
     var mapping =

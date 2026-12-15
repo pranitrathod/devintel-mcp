@@ -13,7 +13,9 @@ public enum ChatRoute {
   public static ChatRoute choose(String question, List<SourceUnit> units, boolean followUp) {
     String q = question.toLowerCase(Locale.ROOT).strip();
     if (q.startsWith("general:")) return GENERAL;
-    if (q.startsWith("code:")) return PROJECT;
+    if (q.startsWith("code:")
+        || ChatIntent.asksAbout(q, "(?:this|my|our|the) (?:app|application|code base)"))
+      return PROJECT;
     if (q.matches(
             "(?s)^(?:please )?(?:show|explain|trace|describe|who calls|what does|how does|where is)"
                 + " .*\\b[a-z]\\w*\\.[a-z]\\w*.*")

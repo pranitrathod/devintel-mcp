@@ -71,7 +71,7 @@ class InterviewTest {
         failures.add(
             count + " " + pair[0] + " expected " + pair[1] + " HTTP " + response.statusCode());
     }
-    assertEquals(56, count);
+    assertEquals(58, count);
     assertTrue(failures.isEmpty(), String.join("\n", failures));
   }
 

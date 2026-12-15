@@ -215,7 +215,7 @@ async function request(path,body,method='POST'){
 }
 let workspaceInfo;
 const shortcuts=[
-  ['layers','Understand the project','Explore the architecture','How does this project work?'],
+  ['layers','Understand the project','See what it does','How does this project work?'],
   ['pulse','Investigate a failure','Which checks failed and how can I fix them?','Which services failed? Show the RCA and recommended fixes.'],
   ['database','Find a record','Look up an asset by ID','Show me all details from RM_ASSET_MASTER where asset ID is 100245.']
 ];
@@ -377,10 +377,12 @@ function showReply(turn,reply){
   showEvidence(refs,reply.evidence);
   const targets=Array.from(refs.querySelectorAll('details'));
   const heading=text.split('\n')[0];
-  const labeled=/^(About DevIntel • Build guide|Static project overview|General answer • Local Ollama|Model interpretation|(?:Synthetic|HTTP) checks at .+)$/.test(heading);
+  const labeled=/^(About DevIntel • Build guide|Project in brief|Static project overview|General answer • Local Ollama|Model interpretation|(?:Synthetic|HTTP) checks at .+)$/.test(heading);
   const label=labeled?heading:reply.data?'Database':targets.length?'Indexed source':'DevIntel';
   add(turn,'small',label);
   if(labeled)text=text.slice(heading.length).trim();
+  // Keep the plain-language summary readable. All linked files and lines remain below it.
+  if(heading==='Project in brief')text=text.replace(/ \[\d+\]/g,'');
   let block=null;
   for(const line of text.split('\n')){
     if(line.trimStart().startsWith('```')){
