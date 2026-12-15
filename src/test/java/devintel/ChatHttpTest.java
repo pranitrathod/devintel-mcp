@@ -101,4 +101,24 @@ class ChatHttpTest {
       for (var task : pool.invokeAll(tasks)) task.get();
     }
   }
+
+  @Test
+  void httpClientErrorsKeepTheirStatus() throws Exception {
+    try (var client = session()) {
+      var missing = HttpRequest.newBuilder(endpoint.resolve("/unmapped-resource")).GET().build();
+      var wrongMethod =
+          HttpRequest.newBuilder(endpoint).PUT(HttpRequest.BodyPublishers.noBody()).build();
+      var wrongType =
+          HttpRequest.newBuilder(endpoint)
+              .header("Content-Type", "text/plain")
+              .POST(HttpRequest.BodyPublishers.ofString("sensitive input"))
+              .build();
+      for (var check : Map.of(missing, 404, wrongMethod, 405, wrongType, 415).entrySet()) {
+        var result = client.send(check.getKey(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(check.getValue(), result.statusCode());
+        assertFalse(result.body().contains("sensitive input"));
+        assertFalse(result.body().contains("java.lang"));
+      }
+    }
+  }
 }

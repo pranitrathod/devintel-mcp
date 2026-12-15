@@ -92,7 +92,11 @@ public class IncidentMonitor {
       history.addFirst(new Event(checkedAt, check.service(), level, message));
       if (history.size() > 60) history.removeLast();
       var entry = check.up() ? log.atInfo() : log.atError();
-      entry.log("demo={} service={} result={}", !endpoints.configured(), check.service(), message);
+      entry.log(
+          "monitor={} service={} result={}",
+          endpoints.configured() ? "http" : "synthetic",
+          check.service(),
+          message);
     }
     checks = current;
   }
@@ -104,16 +108,22 @@ public class IncidentMonitor {
 
   public synchronized Snapshot run(boolean injectFaults) {
     if (endpoints.configured())
-      throw new devintel.exception.Problem("Demo controls are disabled for live probes.");
+      throw new devintel.exception.Problem(
+          "Scenario controls are unavailable for HTTP health checks.");
     faults = injectFaults;
     probe();
     return snapshot();
   }
 
+  private static boolean mentions(String question, String service) {
+    String name = java.util.regex.Pattern.quote(service);
+    return question.matches("(?is).*(?<![a-z0-9_-])" + name + "(?![a-z0-9_-]).*");
+  }
+
   public String subject(String question) {
     return snapshot().checks().stream()
         .map(Check::service)
-        .filter(name -> question.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT)))
+        .filter(name -> mentions(question, name))
         .collect(Collectors.joining(" "));
   }
 
@@ -122,8 +132,7 @@ public class IncidentMonitor {
     var names =
         snapshot.checks().stream()
             .map(Check::service)
-            .filter(
-                name -> question.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT)))
+            .filter(name -> mentions(question, name))
             .toList();
     boolean healthyOnly =
         names.isEmpty()
@@ -142,7 +151,12 @@ public class IncidentMonitor {
                     c.service()
                         + (c.up() ? " • Passed — " : " • Failed — ")
                         + c.observation()
-                        + (c.up() ? "" : "\nRoot cause — " + c.cause() + "\nFix — " + c.fix()))
+                        + (c.up()
+                            ? ""
+                            : (snapshot.demo() ? "\nRoot cause — " : "\nObservation — ")
+                                + c.cause()
+                                + (snapshot.demo() ? "\nFix — " : "\nNext step — ")
+                                + c.fix()))
             .collect(Collectors.joining("\n\n"));
     if (details.isEmpty()) details = healthyOnly ? "No checks passed." : "All checks passed.";
     if (question.matches("(?is).*\\blogs?\\b.*")) {
@@ -154,7 +168,7 @@ public class IncidentMonitor {
                   .map(e -> e.time() + " " + e.level() + " " + e.service() + " " + e.message())
                   .collect(Collectors.joining("\n"));
     }
-    return (snapshot.demo() ? "Demo checks at " : "HTTP checks at ")
+    return (snapshot.demo() ? "Synthetic checks at " : "HTTP checks at ")
         + snapshot.checkedAt()
         + "\n"
         + details;

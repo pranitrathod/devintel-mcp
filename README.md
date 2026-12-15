@@ -1,5 +1,7 @@
 # DevIntel
 
+[Save a tested build and restart on Windows](docs/RESTART.md) with the included PowerShell launcher.
+
 Import a Java project once in **Ask DevIntel**. In the same conversation you can ask how it works, look up PostgreSQL records, and compare the results with source files. The reader account and allowed tables are configured by the person running the app. Cloning a repository grants no database access.
 
 ## Verify what DevIntel says about itself
@@ -10,9 +12,9 @@ Use “Code: explain OrderDao.lookup” to switch explicitly to imported code, o
 
 ## Incident monitor and general chat
 
-Open **Incident monitor** without importing a project. The demo runs three in-process checks every 15 seconds. Payment validates an invalid currency, Inventory requests five units when three are available, and Catalog finds its SKU. Choose **Apply demo fixes** to retry with INR and two units. **Reproduce failures** restores the bad inputs. These are controlled transactions. No production data changes.
+Open **Incident monitor** without importing a project. Synthetic monitoring runs three in-process checks with 15 seconds between rounds. Payment validates an invalid currency, Inventory requests five units when three are available, and Catalog finds its SKU. Choose **Retry with valid inputs** to retry with INR and two units. **Run failure scenario** restores the bad inputs. These are controlled transactions. No production data changes.
 
-Ask “Which services failed? Show logs and RCA” in **Ask DevIntel**. The monitor uses the check results and deterministic explanations. The server logs transitions and retains the last 60 events in memory until restart. Read them with `GET /api/incidents`. Demo controls use `POST /api/incidents/recover` and `POST /api/incidents/reproduce`.
+Ask “Which services failed? Show logs and RCA” in **Ask DevIntel**. The monitor uses the check results and deterministic explanations. The server logs transitions and retains the last 60 events in memory until restart. Read them with `GET /api/incidents`. Scenario controls use `POST /api/incidents/recover` and `POST /api/incidents/reproduce`.
 
 For real checks, configure three authorized loopback GET health endpoints in PowerShell before startup. Substitute the actual names and ports. The following example starts no additional services.
 
@@ -21,7 +23,7 @@ $env:MONITOR_ENDPOINTS='Payment=http://localhost:8081/health,Inventory=http://lo
 mvn spring-boot:run
 ```
 
-The app accepts HTTP 2xx as a pass and logs status codes or connection errors. Choose endpoints that signal failures with non-2xx codes. Response bodies are ignored. The app cannot establish internal causes or repair remote services from these signals. Demo controls are disabled in this mode. To restore the demo, stop the app, run `Remove-Item Env:MONITOR_ENDPOINTS` and restart.
+The app accepts HTTP 2xx as a pass and logs status codes or connection errors. Choose endpoints that signal failures with non-2xx codes. Response bodies are ignored. The app cannot establish internal causes or repair remote services from these signals. Scenario controls are disabled in this mode. To restore synthetic monitoring, stop the app, run `Remove-Item Env:MONITOR_ENDPOINTS` and restart.
 
 General questions use local Ollama. Try “What is a deadlock?” Use `General:` or `Code:` to override automatic routing. General answers have no project evidence or browsing. For current weather ask “Weather in Mumbai”. Only use a public city name. That lookup sends the city and coordinates to [Open-Meteo](https://open-meteo.com/) and uses the first location match. Check the returned location and UTC timestamp.
 
@@ -41,7 +43,7 @@ For a different project, set SOURCE_ROOT and the TARGET variables below, restart
 
 ## Run on Windows
 
-Install a full JDK 21, Maven 3.9+, PostgreSQL 16 with psql, Git and Ollama. Put their commands on PATH and start PostgreSQL. Use a fresh local cluster or check that the database and role names in [setup.sql](db/setup.sql) are free.
+Install a full JDK 21, Maven 3.9+, PostgreSQL 16 or later with psql, Git and Ollama. Put their commands on PATH and start PostgreSQL. Use a fresh local cluster or check that the database and role names in [setup.sql](db/setup.sql) are free.
 
 In PowerShell, start `ollama serve` in a separate terminal if the desktop app is not already running. Then run the following.
 
@@ -76,7 +78,7 @@ Invoke-RestMethod "$api/chat" -Method Post -SessionVariable chat -ContentType ap
 Invoke-RestMethod "$api/chat" -Method Post -WebSession $chat -ContentType application/json -Body '{"question":"Give me data of this table"}'
 ```
 
-## Five-minute demo
+## Five-minute walkthrough
 
 1. In **Source Code Explorer**, import `src/test/java/devintel/example`. Search for `rm_asset_master`. Expand OrderDao.lookup to inspect the query. The fixture is source for analysis only.
 2. In **Ask DevIntel**, ask “Trace getOrder to SQL”. Compare the interface and implementation against the numbered snippets. Import `src/main/java` to inspect DevIntel itself, then find `source_unit`.

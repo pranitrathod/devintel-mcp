@@ -20,8 +20,7 @@ public enum ChatRoute {
         || q.matches("(?s)^(?:explain )?(?:select|with) .*\\bfrom\\b.*")) return PROJECT;
     if (q.matches(
         "(?s).*\\b(which (service|check)s? (is|are) (healthy|up|running|failing)|failed"
-            + " checks?|checks failed|service status)\\b.*"))
-      return INCIDENT;
+            + " checks?|checks failed|service status)\\b.*")) return INCIDENT;
     if (q.matches("(?s).*(payment|inventory|catalog) (up|down|healthy|running|failing)\\b.*"))
       return INCIDENT;
     if (q.matches(
@@ -38,7 +37,7 @@ public enum ChatRoute {
             "(?s).*\\b(incidents?|rca|root cause|service health|service logs?|what failed|what went"
                 + " wrong|which services? (are up|is down)|status of (the )?services|failed"
                 + " services?|failure logs?|which services? (failed|are down)|services?"
-                + " (down|status)|demo checks?)\\b.*")
+                + " (down|status)|(?:demo|synthetic|http) checks?)\\b.*")
         || q.matches(
             "(?s).*(payment|inventory|catalog|service).*(fail|down|recover|healthy|logs?).*")
         || q.matches("(?s).*(fail|down|fix|logs?).*(payment|inventory|catalog|services?).*"))

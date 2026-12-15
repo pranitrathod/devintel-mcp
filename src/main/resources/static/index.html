@@ -14,7 +14,7 @@
   <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="#56edcc" d="m17 1 16 8-16 8L1 9Z"/><path fill="#29bdaa" d="m1 13 16 8 16-8v5l-16 8-16-8Z"/><path fill="#207f80" d="m1 22 16 8 16-8v4l-16 8-16-8Z"/></svg>DevIntel<button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
   <button id="clear" class="primary" data-icon="plus">New chat<kbd>Ctrl K</kbd></button>
   <h2>Project</h2>
-  <button id="active" class="project" data-import><span class="tile" data-icon="folder"></span><span class="projectLabel"><b id="projectName">Local workspace</b><small id="status">Checking index…</small></span><span data-icon="swap"></span></button>
+  <button id="active" class="project" data-import><span class="tile" data-icon="folder"></span><span class="projectLabel"><b id="projectName">Source index</b><small id="status">Checking index…</small></span><span data-icon="swap"></span></button>
   <button class="link" data-import data-icon="folderPlus">Import project</button>
   <h2>Workspace</h2>
   <nav aria-label="Tools">
@@ -27,14 +27,14 @@
   <div id="recent" hidden><h2>Recent prompts</h2><div id="history"></div></div>
   <div class="railEnd">
     <button class="link" id="help" data-icon="help">Quick guide</button>
-    <div class="account"><span class="tile" data-icon="laptop"></span><div><b>Local workspace</b><small id="target">PostgreSQL</small></div></div>
+    <div class="account"><span class="tile" data-icon="laptop"></span><div><b>Database target</b><small id="target">Loading…</small></div></div>
   </div>
 </aside>
 <main>
   <header>
     <button class="icon" id="menu" aria-label="Open sidebar" data-icon="panel"></button>
     <span data-icon="layers" class="crumb"></span><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Ask DevIntel</b>
-    <span id="health" role="status">Checking</span>
+    <span id="health" role="status" title="DevIntel API availability">Checking…</span>
     <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
   </header>
   <section id="ask">
@@ -55,21 +55,21 @@
         </div>
       </form>
       <div id="suggestions"></div>
-      <div class="note" data-icon="lock">Local AI <span>·</span> Weather uses Open-Meteo</div>
+      <div class="note" data-icon="lock">Local inference <span>·</span> Weather uses Open-Meteo</div>
     </div>
   </section>
   <section class="tool" id="incidents" hidden>
-    <div class="labLabel">LOCAL DEMO &nbsp; / &nbsp; 15 SECOND INTERVAL</div>
+    <div class="monitorMode">Checking monitor configuration…</div>
     <h1>Incident monitor</h1>
-    <p>Three transaction checks run inside DevIntel. A failed check means the operation failed. It does not measure server uptime.</p>
-    <div class="labBar">
-      <button id="recover" class="primary" data-icon="play">Apply demo fixes</button>
-      <button id="reproduce" class="secondary" data-icon="refresh">Reproduce failures</button>
-      <button id="investigate" class="secondary" data-icon="chat">Ask about RCA</button>
+    <p></p>
+    <div class="monitorActions">
+      <button id="recover" hidden class="primary" data-icon="play">Retry with valid inputs</button>
+      <button id="reproduce" hidden class="secondary" data-icon="refresh">Run failure scenario</button>
+      <button id="investigate" disabled class="secondary" data-icon="chat">Investigate failures</button>
     </div>
     <p id="checkTime" role="status"></p>
     <div id="checks"></div>
-    <h3>Failure analysis</h3>
+    <h3 id="analysisHeading">Findings</h3>
     <div id="findings"></div>
     <h3>Event log</h3>
     <p>State changes only · Latest first · Cleared on server restart</p>
@@ -79,7 +79,7 @@
     <span class="tile" data-icon="code"></span><h1>Source explorer</h1>
     <p>Find Java classes, endpoints, tables and their callers in the current index.</p>
     <button class="secondary" data-import data-icon="folderPlus">Import project</button>
-    <form id="search"><input name="question" aria-label="Search source" placeholder="Search for a method, class or table" required><button class="primary" data-icon="search">Search</button></form>
+    <form id="search"><input name="question" maxlength="1000" aria-label="Search source" placeholder="Search for a method, class or table" required><button class="primary" data-icon="search">Search</button></form>
     <article></article>
   </section>
   <section id="database" class="tool" hidden>
@@ -89,9 +89,9 @@
   </section>
   <section id="sql" class="tool" hidden>
     <span class="tile" data-icon="terminal"></span><h1>SQL workspace</h1>
-    <p>Validated reads return up to 100 rows. Preview queries never run.</p>
+    <p>Read-only queries return up to 100 rows. Previews are never executed.</p>
     <form id="query"><textarea name="question" maxlength="1000" aria-label="Data question" required placeholder="Describe the records you need…"></textarea><button class="primary" data-icon="play">Generate &amp; run</button></form>
-    <h3>Sample asset database</h3><div id="examples"></div><article></article>
+    <div id="assetExamples" hidden><h3>Asset query examples</h3><div id="examples"></div></div><article></article>
   </section>
 </main>
 <dialog id="importer" aria-labelledby="import-title">
@@ -101,7 +101,7 @@
   <form id="project">
     <label for="location">GitHub URL or local folder</label>
     <input id="location" name="path" maxlength="1000" required placeholder="https://github.com/owner/repository">
-    <button type="button" class="link" id="fixture" data-icon="code">Use sample order project</button>
+    <button type="button" class="link" id="fixture" data-icon="code">Select bundled order example</button>
     <div role="status" id="importStatus"></div>
     <button class="primary" data-icon="upload">Import project</button>
   </form>
@@ -110,10 +110,10 @@
   <button class="icon close" data-icon="close" aria-label="Close"></button>
   <h3 id="guide-title">Quick guide</h3>
   <p>Ask “How was DevIntel built?” to see this build’s architecture and source references. Use “Code: …” for questions about the imported project.</p>
-  <p>Ask about a failed service or open Incident monitor to replay the local demo. Use “Code: …” to search imported source or “General: …” for a local model answer.</p>
+  <p>Incident monitor identifies the check type and records status changes. Use “General: …” for a local model answer without project context.</p>
   <p>“Weather in Mumbai” sends a city name and coordinates to Open-Meteo for current conditions.</p>
   <p>Import a project, then ask about code or data in the same message. The database connection comes from your server settings. Importing a repository leaves it unchanged.</p>
-  <p>For the built-in demo, import the sample order project and ask “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”.</p>
+  <p>With the supplied asset data, import the bundled order example and ask “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”.</p>
   <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K for a new chat. Recent prompts stay in this tab until you clear the chat or reload.</p>
   <button id="motion" class="secondary" data-icon="layers">Pause animation</button>
 </dialog>

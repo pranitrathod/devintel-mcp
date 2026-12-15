@@ -24,6 +24,17 @@ public class Errors {
 
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception e) {
+    if (e instanceof org.springframework.web.ErrorResponse error
+        && error.getStatusCode().is4xxClientError()) {
+      String detail =
+          switch (error.getStatusCode().value()) {
+            case 404 -> "The requested resource was not found.";
+            case 405 -> "This endpoint does not support the requested HTTP method.";
+            case 415 -> "Use application/json for the request body.";
+            default -> "Check the request format and headers.";
+          };
+      return ProblemDetail.forStatusAndDetail(error.getStatusCode(), detail);
+    }
     log.atError().addKeyValue("type", e.getClass().getSimpleName()).log("Request failed");
     return ProblemDetail.forStatusAndDetail(
         HttpStatus.INTERNAL_SERVER_ERROR,

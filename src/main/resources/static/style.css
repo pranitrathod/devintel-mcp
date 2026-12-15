@@ -181,9 +181,9 @@ dialog .primary{width:100%;margin-top:14px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 #incidents{width:min(990px,91%);padding-top:5vh}
-.labLabel,#checks small,#findings small{font:600 12px/1.5 Consolas,monospace;letter-spacing:.08em;color:var(--mint)}
-.labLabel{margin-bottom:12px}
-.labBar{display:flex;flex-wrap:wrap;gap:10px}
+.monitorMode,#checks small,#findings small{font:600 12px/1.5 Consolas,monospace;letter-spacing:.08em;color:var(--mint)}
+.monitorMode{margin-bottom:12px}
+.monitorActions{display:flex;flex-wrap:wrap;gap:10px}
 #checkTime{margin:24px 0 12px;font-size:14px}
 #checks,#findings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}
 #checks>div,#findings>div,#events{padding:20px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
@@ -217,4 +217,18 @@ dialog .primary{width:100%;margin-top:14px}
 @media(max-width:590px){
   #conversation article{padding:14px}
   #conversation details{padding:10px}
+}
+
+.monitorMode{display:inline-flex;align-items:center;gap:9px;background:var(--tint);border-radius:8px;padding:7px 11px;letter-spacing:.02em}
+#checks strong,#findings b,#page{overflow-wrap:anywhere}
+#events time{font-variant-numeric:tabular-nums}
+#incidents>p:empty{display:none}
+#checkTime{font-variant-numeric:tabular-nums}
+#incidents button:disabled{cursor:default}
+#health{white-space:nowrap}
+@media(max-width:420px){
+  header{padding:0 8px}
+  #page{font-size:12px;line-height:1.25}
+  #health{font-size:11px;gap:4px}
+  .monitorActions button{width:100%}
 }

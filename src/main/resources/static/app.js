@@ -60,6 +60,7 @@ function openView(id){
   });
   if(phone.matches)sidebar(false);
   window.scrollTo(0,0);
+  document.title='DevIntel · '+select('#page').textContent;
   if(id==='incidents')refreshMonitor();
   if(id==='ask'&&thread.childElementCount)promptBox.focus();
 }
@@ -154,12 +155,9 @@ function bind(id,path,display){
     event.preventDefault();
     const button=form.querySelector('button');
     button.disabled=true;
-    out.textContent='Working locally…';
+    out.textContent={schema:'Reading PostgreSQL metadata…',search:'Searching the source index…',query:'Preparing a read-only query…'}[id];
     try{
-      const options=id==='schema'?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))};
-      const response=await fetch('/api/'+path,options);
-      const body=await response.json();
-      if(!response.ok)throw Error(body.detail||body.error||'HTTP '+response.status);
+      const body=id==='schema'?await request(path,null,'GET'):await request(path,Object.fromEntries(new FormData(form)));
       out.replaceChildren();
       display(out,body);
     }catch(error){
@@ -183,11 +181,36 @@ function busy(value){
   promptBox.disabled=value;
 }
 async function request(path,body,method='POST'){
-  const response=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
-  if(method==='DELETE'&&response.ok)return;
-  const data=await response.json().catch(()=>{throw Error('Unexpected server response (HTTP '+response.status+'). Check the application log.');});
-  if(!response.ok)throw Error(data.detail||'Request failed ('+response.status+')');
-  return data;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),method==='GET'?15000:210000);
+  const health=select('#health');
+  try{
+    const response=await fetch('/api/'+path,{method,signal:controller.signal,cache:'no-store',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    if(response.ok){
+      health.textContent='API online';
+      health.classList.add('online');
+      if(method==='DELETE')return;
+    }
+    const data=await response.json().catch(error=>{
+      if(error.name==='AbortError')throw error;
+      throw Error('Unexpected server response (HTTP '+response.status+'). Check the application log.');
+    });
+    if(!response.ok)throw Error(data.detail||'Request failed (HTTP '+response.status+')');
+    return data;
+  }catch(error){
+    if(error.name==='AbortError'){
+      health.textContent='Timed out';
+      health.classList.remove('online');
+      throw Error('Request timed out. Check the service before retrying.');
+    }
+    if(error instanceof TypeError){
+      health.textContent='Disconnected';
+      health.classList.remove('online');
+      throw Error('Cannot reach DevIntel. Check that Spring Boot is running and try again.');
+    }
+
+    throw error;
+  }finally{clearTimeout(timeout);}
 }
 let workspaceInfo;
 const shortcuts=[
@@ -201,6 +224,7 @@ for(const [image,title,caption,text] of shortcuts){
   add(card,'b',title);
   add(card,'small',caption);
   card.append(icon('arrow'));
+  if(image==='database'){card.id='assetShortcut';card.hidden=true;}
   card.onclick=()=>fillPrompt(text);
 }
 function fillPrompt(text){
@@ -210,23 +234,39 @@ function fillPrompt(text){
   promptBox.focus();
   promptBox.setSelectionRange(text.length,text.length);
 }
-async function workspace(){
+let workspaceRequest=0;
+async function workspace(importedName){
+  const current=++workspaceRequest;
   const health=select('#health');
   try{
-    workspaceInfo=await request('chat',null,'GET');
-    const info=workspaceInfo;
-    const name=info.declarations?(sessionStorage.getItem('devintel-label')||'Java project'):'Choose project';
+    const info=await request('chat',null,'GET');
+    if(current!==workspaceRequest)return;
+    if(workspaceInfo && workspaceInfo.revision!==info.revision && !importedName){
+      resetChat();
+      select('#source article').replaceChildren();
+      notify('The source index changed. Previous answers were cleared.');
+    }
+    workspaceInfo=info;
+    if(importedName){
+      sessionStorage.setItem('devintel-label',importedName);
+      sessionStorage.setItem('devintel-revision',String(info.revision));
+    }
+    const sameIndex=sessionStorage.getItem('devintel-revision')===String(info.revision);
+    const name=info.declarations?(sameIndex&&sessionStorage.getItem('devintel-label')||'Indexed Java project'):'Choose project';
+    select('#assetShortcut').hidden=select('#assetExamples').hidden=!info.assetExamples;
     select('#projectName').textContent=select('#scopeName').textContent=name;
     select('#askHint').textContent=info.declarations
       ? 'Ask about '+name+', look up data or investigate a failure.'
       : 'Import a project for code questions, or ask about service checks.';
     statusLine.textContent=info.declarations?info.declarations+' declarations':'No active index';
     select('#target').textContent=info.database;
-    health.textContent='Server online';
+    health.textContent='API online';
     health.classList.add('online');
   }catch(error){
+    if(current!==workspaceRequest)return;
     workspaceInfo=null;
-    health.textContent='Server unavailable';
+    select('#assetShortcut').hidden=select('#assetExamples').hidden=true;
+    health.textContent='Unavailable';
     health.classList.remove('online');
     select('#askHint').textContent='Reconnect to the server to ask a question.';
     statusLine.textContent='Index unavailable';
@@ -242,7 +282,7 @@ function resetChat(){
 select('#project').onsubmit=async event=>{
   event.preventDefault();
   const path=select('#location').value.trim();
-  if(!path)return;
+  if(!path){select('#importStatus').textContent='Enter a repository URL or folder path.';return;}
   const out=select('#importStatus');
   out.textContent='Reading Java files and building the index…';
   out.className='pending';
@@ -254,14 +294,14 @@ select('#project').onsubmit=async event=>{
     const draft=workspaceInfo?.declarations?'':promptBox.value;
     const result=await request('source/import',{path});
     const label=path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.git$/,'');
-    sessionStorage.setItem('devintel-label',label&&label!=='.'?label:'Local project');
+    const name=path==='src/test/java/devintel/example'?'Order lookup example':label&&label!=='.'?label:'Local project';
     resetChat();
     promptBox.value=draft;
     select('#source article').replaceChildren();
     select('#search input').value='';
     importer.close();
     openView('ask');
-    await workspace();
+    await workspace(name);
     notify(result.declarations+' declarations indexed');
   }catch(error){out.className='error';out.textContent=error.message;}
   finally{
@@ -333,7 +373,7 @@ function showReply(turn,reply){
   showEvidence(refs,reply.evidence);
   const targets=Array.from(refs.querySelectorAll('details'));
   const heading=text.split('\n')[0];
-  const labeled=/^(About DevIntel • Build guide|Static project overview|General answer • Local Ollama|Model interpretation|(?:Demo|HTTP) checks at .+)$/.test(heading);
+  const labeled=/^(About DevIntel • Build guide|Static project overview|General answer • Local Ollama|Model interpretation|(?:Synthetic|HTTP) checks at .+)$/.test(heading);
   const label=labeled?heading:reply.data?'Database':targets.length?'Indexed source':'DevIntel';
   add(turn,'small',label);
   if(labeled)text=text.slice(heading.length).trim();
@@ -346,7 +386,7 @@ function showReply(turn,reply){
       block.textContent+=line+'\n';
     }else if(line.trim()){
       const row=add(turn,'p');
-      const prefix=line.match(/^(Root cause|Fix|Payment|Inventory|Catalog) (?:—|•) /);
+      const prefix=line.match(/^(Root cause|Fix|Observation|Next step|Payment|Inventory|Catalog) (?:—|•) /);
       if(prefix)add(row,'strong',prefix[0]);
       inlineText(row,prefix?line.slice(prefix[0].length):line,targets);
     }
@@ -372,9 +412,10 @@ function showReply(turn,reply){
 select('#chat').onsubmit=async event=>{
   event.preventDefault();
   const question=promptBox.value.trim();
-  if(!question||promptBox.disabled)return;
+  if(promptBox.disabled)return;
+  if(!question){notify('Enter a question before sending.');promptBox.focus();return;}
   busy(true);
-  if(!workspaceInfo)await workspace();
+  if(!workspaceInfo||!select('#health').classList.contains('online'))await workspace();
   if(!workspaceInfo){busy(false);return;}
   select('#ask').classList.add('started');
   remember(question);
@@ -399,17 +440,29 @@ select('#chat').onsubmit=async event=>{
   }
 };
 workspace();
+window.addEventListener('focus',()=>{
+  if(!promptBox.disabled&&!importer.open)workspace();
+});
+window.addEventListener('online',()=>workspace());
+window.addEventListener('offline',()=>{
+  // A loopback application can remain available without an internet connection.
+  workspace();
+});
 
 function renderMonitor(snapshot){
-  if(!snapshot.demo){
-    select('.labLabel').textContent='LOCAL HTTP • 15 SECONDS BETWEEN ROUNDS';
-    select('#incidents>p').textContent='Monitoring three local health endpoints. HTTP 2xx counts as passing. A failed probe alone cannot establish the internal root cause.';
-    select('#recover').hidden=select('#reproduce').hidden=true;
-  }
+  const synthetic=snapshot.demo===true;
+  select('.monitorMode').textContent=(synthetic?'Synthetic transactions':'HTTP health checks')+' · 15 s between rounds';
+  select('#incidents>p').textContent=synthetic
+    ? 'Controlled inputs test payment, inventory and catalog logic inside DevIntel. These checks measure transaction outcomes, not service uptime.'
+    : 'Each configured endpoint must return HTTP 2xx. A failed request alone cannot establish the internal cause.';
+  select('#recover').hidden=!synthetic||!snapshot.faults;
+  select('#reproduce').hidden=!synthetic||snapshot.faults;
+  select('#investigate').disabled=false;
+  select('#analysisHeading').textContent=synthetic?'Failure analysis':'Observations and next steps';
   const checks=select('#checks');
   const findings=select('#findings');
   const events=select('#events');
-  const time=value=>new Date(value).toLocaleTimeString();
+  const time=value=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const failed=snapshot.checks.filter(check=>!check.up);
   select('#checkTime').textContent=failed.length+' failed · '+(snapshot.checks.length-failed.length)+' passed · Checked '+time(snapshot.checkedAt);
   checks.replaceChildren();
@@ -424,7 +477,7 @@ function renderMonitor(snapshot){
       const report=add(findings,'div');
       add(report,'b',check.service);
       add(report,'p',check.cause);
-      add(report,'small','Suggested fix');
+      add(report,'small',synthetic?'Suggested fix':'Next step');
       add(report,'p',check.fix);
     }
   }
@@ -446,6 +499,10 @@ async function refreshMonitor(action=''){
     const snapshot=await request('incidents'+action,null,action?'POST':'GET');
     renderMonitor(snapshot);
   }catch(error){
+    select('.monitorMode').textContent='Monitoring unavailable';
+    select('#incidents>p').textContent='';
+    select('#recover').hidden=select('#reproduce').hidden=true;
+    select('#investigate').disabled=true;
     select('#checkTime').textContent='Status unavailable. '+error.message;
     for(const id of ['#checks','#findings','#events'])select(id).replaceChildren();
   }finally{

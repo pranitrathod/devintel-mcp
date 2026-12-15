@@ -49,8 +49,7 @@ public class BuildGuide {
     if (NAME.matcher(q).find()) return true;
     if (q.matches(
         "(?s).*\\b(your (sql|database|rag|llm|source|incident|security)|how do you (index|handle"
-            + " sql|prevent hallucinations))\\b.*"))
-      return true;
+            + " sql|prevent hallucinations))\\b.*")) return true;
     if (q.matches(
         "(?s).*(who are you|what are you|how (were you (built|made|developed)|do you work)|your"
             + " (architecture|tech stack|model))\\b.*")) return true;
@@ -132,8 +131,8 @@ public class BuildGuide {
           "PostgresDao.execute");
     } else if (q.matches("(?s).*\\b(incidents?|monitoring|monitor|rca|failures?|logs?)\\b.*")) {
       response.add(
-          "DevIntel runs three checks and logs state changes. Demo mode checks controlled inputs."
-              + " With configured health URLs it checks HTTP responses instead.",
+          "DevIntel runs three checks and logs state changes. Synthetic checks use controlled"
+              + " inputs. With configured health URLs it checks HTTP responses instead.",
           "IncidentMonitor.probe",
           "HealthEndpoints.probe");
       response.add(

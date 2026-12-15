@@ -71,7 +71,12 @@ public class ProjectChatImpl implements ProjectChat {
     var active = snapshot();
     var units = active.units();
     var project = active.project();
-    return new Workspace(units.size(), target.database + "." + target.schema, project.tables());
+    return new Workspace(
+        units.size(),
+        target.database + "." + target.schema,
+        project.tables(),
+        project.revision,
+        target.tables.contains("rm_asset_master"));
   }
 
   public ChatReply ask(String question, HttpSession session) {
@@ -108,6 +113,11 @@ public class ProjectChatImpl implements ProjectChat {
             "(?i)(how (can (we|i)|to|do (we|i)) fix (it|this|them)|what (is the fix|can be"
                 + " fixed)|show (me )?(the )?logs|why|what failed)[?.! ]*"))
       return plain(monitor.report(question + " " + incident));
+    if (route == ChatRoute.GENERAL
+        && monitor != null
+        && question.matches("(?is).*\\b(up|down|status|healthy|running|failed|failing|logs?)\\b.*")
+        && !question.regionMatches(true, 0, "general:", 0, 8)
+        && !monitor.subject(question).isEmpty()) route = ChatRoute.INCIDENT;
     if (route == ChatRoute.INCIDENT) {
       session.setAttribute("incidentTopic", monitor.subject(question));
       return plain(monitor.report(question));
