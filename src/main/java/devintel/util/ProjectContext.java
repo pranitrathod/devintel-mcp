@@ -13,6 +13,7 @@ public final class ProjectContext {
       Pattern.compile(
           "(?i)SQL/JPQL candidate (?:from|join|update|insert into|delete from) (?:\\w+\\.)?(\\w+)");
   private final List<SourceUnit> source;
+  private final RequestFlow flows;
   private final Map<String, SourceUnit> mappings = new LinkedHashMap<>();
   public final long revision;
 
@@ -20,6 +21,7 @@ public final class ProjectContext {
     revision = units.stream().mapToLong(u -> u.id == null ? 0 : u.id).max().orElse(0);
     var production = units.stream().filter(u -> !u.path.contains("src/test/")).toList();
     source = production.isEmpty() ? units : production;
+    flows = new RequestFlow(source, endpoints());
     for (var u : source) {
       var match = MAPPING.matcher(u.body);
       while (match.find()) mappings.putIfAbsent(match.group(1).toLowerCase(Locale.ROOT), u);
@@ -41,6 +43,13 @@ public final class ProjectContext {
             .toList();
     return mentioned(question, names).stream()
         .anyMatch(name -> ChatIntent.asksAbout(question, Pattern.quote(name) + "(?: project)?"));
+  }
+
+  public List<SourceUnit> flow(String question) {
+    if (!RequestFlow.requested(question)) return List.of();
+    var example =
+        brief().evidence().stream().filter(u -> u.symbol.contains(".")).findFirst().orElse(null);
+    return flows.find(question, example);
   }
 
   public Overview brief() {

@@ -156,6 +156,13 @@ public class JavaAnalyzer {
                 + method.getModifiers().getAnnotations()
                 + " calls "
                 + calls;
+        if (method.getReturnType() != null) {
+          facts +=
+              " returns "
+                  + method.getReturnType()
+                  + " parameters "
+                  + method.getParameters().stream().map(v -> v.getName().toString()).toList();
+        }
         if (!observations.isEmpty()) facts += " " + observations;
         if (!contracts.isEmpty()) facts += " possible contracts " + contracts;
         String trace =

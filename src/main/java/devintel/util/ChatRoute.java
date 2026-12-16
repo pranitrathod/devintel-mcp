@@ -55,6 +55,10 @@ public enum ChatRoute {
             + " files?|sql executed|code changes?)\\b.*")) return PROJECT;
     if (q.matches("(?s).*\\b(data (from|of)|how does it work|show logs|show me the logs)\\b.*"))
       return q.contains("logs") ? INCIDENT : PROJECT;
+    if (!units.isEmpty()
+        && q.matches(
+            "(?s).*\\b(flow|workflow|walkthrough|trace|creation|assignment|x-[a-z-]+)\\b.*"))
+      return PROJECT;
     var words = new HashSet<>(Arrays.asList(q.split("[^a-z0-9_]+")));
     if (q.matches("(?s).*\\b(duplicate|prevent|created?|retry|explain|trace)\\b.*"))
       for (String word : List.copyOf(words))

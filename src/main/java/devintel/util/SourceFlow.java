@@ -17,8 +17,112 @@ public final class SourceFlow {
     return Arrays.asList(match.group(1).split(", "));
   }
 
+  static List<String> calls(SourceUnit unit) {
+    return members(unit, CALLS);
+  }
+
+  static List<String> contracts(SourceUnit unit) {
+    return members(unit, CONTRACTS);
+  }
+
   public static boolean directlyCalls(SourceUnit unit, String name) {
     return members(unit, CALLS).contains(name);
+  }
+
+  private static final Pattern HEADER =
+      Pattern.compile(
+          "@RequestHeader\\s*\\(\\s*(?:(?:name|value)\\s*=\\s*)?\"([^\"]+)\"[^)]*\\)\\s+(?:final\\s+)?[\\w.]+\\s+(\\w+)");
+
+  /** Trace a named Spring header only when the same argument is visible at each step. */
+  public static String header(String question, List<SourceUnit> path) {
+    var entry = path.getFirst();
+    var match = HEADER.matcher(entry.body);
+    while (match.find()) {
+      String header = match.group(1), parameter = match.group(2);
+      if (!question.toLowerCase(Locale.ROOT).contains(header.toLowerCase(Locale.ROOT))) continue;
+      var answer =
+          new StringBuilder(
+              "The `"
+                  + header
+                  + "` header supplies `"
+                  + parameter
+                  + "` to `"
+                  + entry.symbol
+                  + "`. [1]");
+      for (int i = 1; i < path.size(); i++) {
+        var candidate = path.get(i);
+        if (!calls(entry).contains(candidate.symbol)
+            && Collections.disjoint(calls(entry), contracts(candidate))) continue;
+        String name = candidate.symbol.split("[.]")[1];
+        var forwarded =
+            Pattern.compile("\\b" + Pattern.quote(name) + "\\s*\\(([^()]*)\\)")
+                .matcher(entry.body.substring(match.end()));
+        var signature =
+            Pattern.compile("\\b" + Pattern.quote(name) + "\\s*\\(([^()]*)\\)\\s*\\{")
+                .matcher(candidate.body);
+        if (!forwarded.find() || !signature.find()) continue;
+        var args = Arrays.stream(forwarded.group(1).split(",")).map(String::strip).toList();
+        var params = signature.group(1).split(",");
+        int pos = args.indexOf(parameter);
+        if (pos < 0
+            || params.length != args.size()
+            || !params[pos].strip().endsWith(" " + parameter)) continue;
+        String body = candidate.body.substring(signature.end());
+        var event =
+            Pattern.compile(
+                    "\\bpublish\\s*\\(\\s*\"([A-Z0-9_]+)\"[^;()]*\\b"
+                        + Pattern.quote(parameter)
+                        + "\\b[^;()]*\\)")
+                .matcher(body);
+        if (event.find()) {
+          answer.append(" In `").append(candidate.symbol).append("`, ");
+          if (parameter.equals("actorId"))
+            answer.append("it identifies who performed the action for the ");
+          else answer.append("it is passed to the ");
+          answer.append("`").append(event.group(1)).append("` event. [").append(i + 1).append("]");
+          var role = Pattern.compile("\\b(\\w+)\\.getRole\\(\\)").matcher(body);
+          if (role.find() && !role.group(1).equals(parameter))
+            answer
+                .append(" The role check here applies to `")
+                .append(role.group(1))
+                .append("`. [")
+                .append(i + 1)
+                .append("]");
+          return answer.toString();
+        }
+      }
+    }
+    return "";
+  }
+
+  public static String describe(List<SourceUnit> path, String processing) {
+    var entry = path.getFirst();
+    var details = Pattern.compile(" returns (.+?) parameters \\[([^]]*)]").matcher(entry.facts);
+    String input = "`" + entry.symbol + "`";
+    String outcome = "";
+    if (details.find()) {
+      if (!details.group(2).isBlank()) input += " takes " + details.group(2);
+      outcome =
+          details.group(1).equals("void")
+              ? "The handler declares no return value. [1]"
+              : "The handler returns `" + details.group(1) + "`. [1]";
+    }
+    var status =
+        Pattern.compile("ResponseEntity\\.status\\(HttpStatus\\.(\\w+)\\)").matcher(entry.body);
+    if (status.find()) outcome += " The response uses `" + status.group(1) + "`. [1]";
+    for (int i = 0; i < path.size(); i++) {
+      var event = Pattern.compile("\\bpublish\\(\\s*\"([A-Z0-9_]+)\"").matcher(path.get(i).body);
+      if (event.find()) {
+        outcome +=
+            " The code includes a call to publish `" + event.group(1) + "`. [" + (i + 1) + "]";
+        break;
+      }
+    }
+    return "**Input** · "
+        + input
+        + ". [1]\n**Processing** · "
+        + processing
+        + (outcome.isBlank() ? "" : "\n**Outcome** · " + outcome.strip());
   }
 
   public static String fallback(List<SourceUnit> evidence) {

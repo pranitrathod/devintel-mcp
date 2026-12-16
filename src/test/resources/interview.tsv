@@ -18,6 +18,7 @@ Where is ticket_requests used?	@RetrySafeTicketCreator.create
 Which method checks the idempotency key?	@RetrySafeTicketCreator.create
 How are duplicate tickets prevented?	@RetrySafeTicketCreator.create
 What happens if I retry a ticket?	@RetrySafeTicketCreator.create
+Why does TicketController.assign use X-User-Id?	TICKET_ASSIGNED
 Explain ticket creation	@TicketServiceImpl.create
 Who calls RetrySafeTicketCreator.create?	@PortfolioController.create
 Explain PortfolioController.create	@RetrySafeTicketCreator.create

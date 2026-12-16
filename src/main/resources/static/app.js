@@ -383,8 +383,9 @@ function showReply(turn,reply){
   if(labeled)text=text.slice(heading.length).trim();
   // Keep the plain-language summary readable. All linked files and lines remain below it.
   if(heading==='Project in brief')text=text.replace(/ \[\d+\]/g,'');
+  const [body,trace]=text.split('\n\nStatic call trace\n',2);
   let block=null;
-  for(const line of text.split('\n')){
+  for(const line of body.split('\n')){
     if(line.trimStart().startsWith('```')){
       if(block)block=null;
       else block=add(turn,'pre','');
@@ -396,6 +397,11 @@ function showReply(turn,reply){
       if(prefix)add(row,'strong',prefix[0]);
       inlineText(row,prefix?line.slice(prefix[0].length):line,targets);
     }
+  }
+  if(trace){
+    const links=add(turn,'details');
+    add(links,'summary','Static call trace');
+    for(const line of trace.split('\n'))inlineText(add(links,'p'),line,targets);
   }
   reply.warnings.forEach(message=>add(turn,'p',message,'error'));
   if(reply.data){
