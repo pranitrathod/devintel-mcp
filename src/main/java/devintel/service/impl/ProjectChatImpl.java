@@ -86,7 +86,22 @@ public class ProjectChatImpl implements ProjectChat {
         project.tables(),
         project.revision,
         target.tables.contains("rm_asset_master"),
-        displayName);
+        displayName,
+        units.stream()
+            .filter(
+                u ->
+                    !u.path.contains("src/test/")
+                        && !u.symbol.contains(".")
+                        && u.body.contains("@SpringBootApplication"))
+            .map(u -> u.symbol.replaceFirst("(Application|App)$", ""))
+            .filter(name -> !name.isBlank())
+            .sorted()
+            .findFirst()
+            .orElse(""),
+        project.endpoints().stream()
+            .map(Workspace.Endpoint::from)
+            .sorted(Comparator.comparing(Workspace.Endpoint::symbol))
+            .toList());
   }
 
   public ChatReply ask(String question, HttpSession session) {

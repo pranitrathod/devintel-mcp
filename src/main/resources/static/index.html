@@ -6,13 +6,12 @@
 <title>DevIntel · Ask DevIntel</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
-<script defer src="stack.js"></script>
 </head>
 <body>
 <div id="shade" hidden></div>
 <aside id="rail">
   <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="#56edcc" d="m17 1 16 8-16 8L1 9Z"/><path fill="#29bdaa" d="m1 13 16 8 16-8v5l-16 8-16-8Z"/><path fill="#207f80" d="m1 22 16 8 16-8v4l-16 8-16-8Z"/></svg><div class="brandText">DevIntel<small>Developed for Developers</small></div><button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
-  <button id="clear" class="primary" data-icon="plus">New chat<kbd>Ctrl K</kbd></button>
+  <button id="clear" class="secondary" data-icon="plus">New question<kbd>Ctrl K</kbd></button>
   <div class="railScroll">
   <h2>Project</h2>
   <button id="active" class="project" data-import><span class="tile" data-icon="folder"></span><span class="projectLabel"><b id="projectName">Source index</b><small id="status">Checking index…</small></span><span data-icon="swap"></span></button>
@@ -25,7 +24,7 @@
     <button data-view="database" data-icon="database">Database explorer</button>
     <button data-view="sql" data-icon="terminal">SQL workspace</button>
   </nav>
-  <div id="recent" hidden><h2>Recent prompts</h2><div id="history"></div></div>
+  <div id="recent" hidden><h2>Recent questions</h2><div id="history"></div></div>
   </div>
   <div class="railEnd">
     <button class="link" id="help" data-icon="help">Quick guide</button>
@@ -44,24 +43,46 @@
     <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
   </header>
   <section id="ask">
+    <button id="switchMode" hidden data-icon="panel"></button>
     <div id="welcome">
-      <canvas id="stack" width="1600" height="440" aria-hidden="true"></canvas>
-      <h1>What are you<br>working <span>on?</span></h1>
-      <p id="askHint">Start with a question or pick an example below.</p>
+      <div class="projectIntro">
+        <span class="projectMark" data-icon="branch"></span>
+        <div><h1 id="projectTitle">Project workspace</h1><p id="askHint">Reading source index…</p></div>
+      </div>
+      <button class="secondary" data-import data-icon="folderPlus" id="switchProject">Import project</button>
     </div>
     <div id="conversation" aria-live="polite"></div>
     <div id="composer">
       <form id="chat">
-        <textarea name="question" maxlength="1000" aria-label="Ask DevIntel" placeholder="Describe a problem, paste a method name or ask for data…" required></textarea>
+        <textarea rows="1" name="question" maxlength="1000" aria-label="Ask DevIntel" placeholder="Ask about a method, trace a request or look up a record…" required></textarea>
         <div class="tools">
-          <button class="icon" type="button" data-import data-icon="plus" aria-label="Import project"></button>
+
           <button id="scope" data-icon="folder" type="button" data-import><span id="scopeName">Choose project</span><span data-icon="down"></span></button>
-          <span class="local" data-icon="chip">Local AI</span>
-          <button class="primary" id="send" type="submit">Ask DevIntel</button>
+          <span class="local" data-icon="chip">Local inference</span>
+          <button class="primary" id="send" type="submit" data-icon="arrow">Ask DevIntel</button>
         </div>
       </form>
       <div id="suggestions"></div>
-      <div class="note" data-icon="lock">Local inference <span>·</span> Weather uses Open-Meteo</div>
+    </div>
+    <div id="overview">
+      <div class="deskPanel" id="codePanel">
+        <div class="panelHead"><h3 data-icon="code">Project index</h3><button data-open="source">Explore source <span data-icon="arrow"></span></button></div>
+        <div class="indexBar">
+          <div id="indexTabs" role="group" aria-label="Project index">
+            <button id="apiList" aria-pressed="true">APIs <span>0</span></button>
+            <button id="tableList" aria-pressed="false">Tables <span>0</span></button>
+          </div>
+          <label data-icon="search"><input type="search" id="filterIndex" placeholder="Filter" aria-label="Filter the project index"></label>
+        </div>
+        <div id="indexRows"></div>
+      </div>
+      <div class="deskPanel" id="servicePanel">
+        <div class="panelHead"><h3 data-icon="pulse">Service checks</h3></div>
+        <div id="monitorLabel">Checking status…</div>
+        <div id="serviceRows"></div>
+        <div class="panelFoot"><button data-open="incidents">View incident log <span data-icon="arrow"></span></button></div>
+      </div>
+      <div class="note" data-icon="lock">Ollama runs locally. Weather requests use Open-Meteo.</div>
     </div>
   </section>
   <section class="tool" id="incidents" hidden>
@@ -125,8 +146,7 @@
   <p>“Weather in Mumbai” sends a city name and coordinates to Open-Meteo for current conditions.</p>
   <p>Import a project, then ask about code or data in the same message. The database connection comes from your server settings. Importing a repository leaves it unchanged.</p>
   <p>With the supplied asset data, import the bundled order example and ask “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”.</p>
-  <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K for a new chat. Recent prompts stay in this tab until you clear the chat or reload.</p>
-  <button id="motion" class="secondary" data-icon="layers">Pause animation</button>
+  <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K for a new chat. Recent questions stay in this tab until you clear the chat or reload.</p>
 </dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

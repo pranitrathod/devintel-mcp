@@ -7,6 +7,7 @@ function add(parent,tag,text,style) {
   return item;
 }
 const paths={
+  branch:'M6 8v8M6 14c0-4 12 0 12-6M3 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   pulse:'M2 12h5l3-9 4 18 3-9h5',
   panel:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16',
@@ -178,7 +179,7 @@ function resetView(){
   promptBox.value='';
 }
 function busy(value){
-  for(const button of document.querySelectorAll('#chat button,#project button,#clear,[data-import],#suggestions button'))button.disabled=value;
+  for(const button of document.querySelectorAll('#chat button,#project button,#clear,#switchMode,[data-import],#suggestions button'))button.disabled=value;
   promptBox.disabled=value;
 }
 async function request(path,body,method='POST'){
@@ -214,20 +215,65 @@ async function request(path,body,method='POST'){
   }finally{clearTimeout(timeout);}
 }
 let workspaceInfo;
-const shortcuts=[
-  ['layers','Understand the project','See what it does','How does this project work?'],
-  ['pulse','Investigate a failure','Which checks failed and how can I fix them?','Which services failed? Show the RCA and recommended fixes.'],
-  ['database','Find a record','Look up an asset by ID','Show me all details from RM_ASSET_MASTER where asset ID is 100245.']
-];
-for(const [image,title,caption,text] of shortcuts){
-  const card=add(select('#suggestions'),'button');
-  add(card,'span',null,'tile').append(icon(image));
-  add(card,'b',title);
-  add(card,'small',caption);
-  card.append(icon('arrow'));
-  if(image==='database'){card.id='assetShortcut';card.hidden=true;}
-  card.onclick=()=>fillPrompt(text);
+for(const button of document.querySelectorAll('[data-open]')){
+  button.onclick=()=>openView(button.dataset.open);
 }
+const shortcuts=[
+  ['flow','Trace a request','How does this project work?'],
+  ['pulse','Investigate failures','Which services failed? Show the RCA and recommended fixes.'],
+  ['database','Look up an asset','Show me all details from RM_ASSET_MASTER where asset ID is 100245.']
+];
+for(const [image,title,text] of shortcuts){
+  const button=add(select('#suggestions'),'button',title);
+  button.prepend(icon(image));
+  if(image==='database'){button.id='assetShortcut';button.hidden=true;}
+  if(image==='flow')button.id='flowShortcut';
+  button.onclick=()=>fillPrompt(text);
+}
+
+let showTables=false;
+function showIndex(){
+  const filter=select('#filterIndex').value.toLowerCase().trim();
+  const out=select('#indexRows');
+  out.replaceChildren();
+  out.scrollTop=0;
+  const info=workspaceInfo;
+  select('#apiList').setAttribute('aria-pressed',String(!showTables));
+  select('#tableList').setAttribute('aria-pressed',String(showTables));
+  select('#apiList span').textContent=info?.endpoints.length??'–';
+  select('#tableList span').textContent=info?.tables.length??'–';
+  if(!info?.declarations){
+    add(out,'p',info?'Import a Java project to browse its APIs and table references.':'Source index unavailable.');
+    return;
+  }
+  const rows=showTables?info.tables.slice().sort():info.endpoints;
+  if(!rows.length){
+    add(out,'p',showTables?'No explicit table references found.':'No Spring API methods found.');
+    return;
+  }
+  for(const item of rows){
+    const title=showTables?item:item.symbol;
+    const subtitle=showTables?'':item.path.split('/').pop()+':'+item.line;
+    if(!(showTables?item:item.verb+' '+title+' '+item.path).toLowerCase().includes(filter))continue;
+    const row=add(out,'button');
+    row.title=showTables?'Find source references to '+item:item.path+':'+item.line;
+    if(showTables)row.append(icon('database'));
+    else add(row,'span',item.verb,'verb '+item.verb);
+    const label=add(row,'span',title,'method');
+    if(subtitle)add(label,'small',subtitle);
+    row.append(icon('arrow'));
+    row.onclick=()=>fillPrompt(showTables?'Where is '+item+' used in the project?':'Explain the flow of '+item.symbol);
+  }
+  if(!out.childElementCount)add(out,'p','No matches. Try another filter.');
+}
+function changeIndex(tables){
+  showTables=tables;
+  select('#filterIndex').value='';
+  showIndex();
+}
+select('#apiList').onclick=()=>changeIndex(false);
+select('#tableList').onclick=()=>changeIndex(true);
+select('#filterIndex').oninput=showIndex;
 function fillPrompt(text){
   if(promptBox.disabled)return;
   openView('ask');
@@ -247,18 +293,23 @@ async function workspace(importedName){
       select('#source article').replaceChildren();
       notify('The source index changed. Previous answers were cleared.');
     }
+    const indexChanged=workspaceInfo?.revision!==info.revision;
     workspaceInfo=info;
     if(importedName){
       sessionStorage.setItem('devintel-label',importedName);
       sessionStorage.setItem('devintel-revision',String(info.revision));
     }
     const sameIndex=sessionStorage.getItem('devintel-revision')===String(info.revision);
-    const name=info.declarations?(sameIndex&&sessionStorage.getItem('devintel-label')||'Indexed Java project'):'Choose project';
+    const name=info.declarations?(sameIndex&&sessionStorage.getItem('devintel-label')||info.application||'Indexed Java project'):'Choose project';
     select('#assetShortcut').hidden=select('#assetExamples').hidden=!info.assetExamples;
     select('#projectName').textContent=select('#scopeName').textContent=name;
+    select('#projectTitle').textContent=info.declarations?name:'Project workspace';
+    select('#switchProject').replaceChildren(icon('folderPlus'),info.declarations?'Switch project':'Import project');
+    select('#flowShortcut').hidden=!info.declarations;
     select('#askHint').textContent=info.declarations
-      ? 'Ask about '+name+', look up data or investigate a failure.'
-      : 'Import a project for code questions, or ask about service checks.';
+      ? info.declarations.toLocaleString()+' Java declarations  ·  '+info.endpoints.length+' API methods  ·  '+info.tables.length+' table references'
+      : 'Connect a GitHub repository or a local Java project.';
+    if(indexChanged)changeIndex(!info.endpoints.length&&info.tables.length>0);
     statusLine.textContent=info.declarations?info.declarations+' declarations':'No active index';
     select('#target').textContent=info.database;
     select('#displayName').textContent=info.displayName||'Local user';
@@ -268,6 +319,9 @@ async function workspace(importedName){
   }catch(error){
     if(current!==workspaceRequest)return;
     workspaceInfo=null;
+    select('#projectTitle').textContent='Project workspace';
+    select('#flowShortcut').hidden=true;
+    showIndex();
     select('#assetShortcut').hidden=select('#assetExamples').hidden=true;
     health.textContent='Unavailable';
     health.classList.remove('online');
@@ -277,9 +331,21 @@ async function workspace(importedName){
     notify(error.message);
   }
 }
+function showConversation(active){
+  select('#ask').classList.toggle('started',active);
+  thread.hidden=!active;
+  const toggle=select('#switchMode');
+  toggle.hidden=!active&&!thread.childElementCount;
+  toggle.replaceChildren(icon(active?'panel':'chat'),active?'Project overview':'Back to conversation');
+}
+select('#switchMode').onclick=()=>{
+  showConversation(thread.hidden);
+  if(thread.hidden){refreshMonitor();window.scrollTo(0,0);}
+  else thread.lastElementChild?.scrollIntoView({block:'start'});
+};
 function resetChat(){
   resetView();
-  select('#ask').classList.remove('started');
+  showConversation(false);
   select('#history').replaceChildren();
   select('#recent').hidden=true;
 }
@@ -429,7 +495,7 @@ select('#chat').onsubmit=async event=>{
   busy(true);
   if(!workspaceInfo||!select('#health').classList.contains('online'))await workspace();
   if(!workspaceInfo){busy(false);return;}
-  select('#ask').classList.add('started');
+  showConversation(true);
   remember(question);
   const heading=add(thread,'h2',question,'question');
   const turn=add(thread,'article','Checking your question…','pending');
@@ -537,7 +603,22 @@ downloadLog.onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 };
 
+function serviceSummary(snapshot){
+  const panel=select('#serviceRows');
+  panel.replaceChildren();
+  const label=select('#monitorLabel');
+  if(!snapshot){label.textContent='Service checks unavailable';return;}
+  const time=new Date(snapshot.checkedAt).toLocaleTimeString();
+  label.textContent=(snapshot.demo?'Synthetic transactions':'HTTP probes')+' · '+time;
+  for(const check of snapshot.checks){
+    const row=add(panel,'div',null,check.up?'ok':'failed');
+    add(row,'b',check.service);
+    add(row,'span',check.up?'Passed':'Failed');
+    add(row,'small',check.observation);
+  }
+}
 function renderMonitor(snapshot){
+  serviceSummary(snapshot);
   const synthetic=snapshot.demo===true;
   select('.monitorMode').textContent=(synthetic?'Synthetic transactions':'HTTP health checks')+' · 15 s between rounds';
   select('#incidents>p').textContent=synthetic
@@ -588,6 +669,7 @@ async function refreshMonitor(action=''){
     select('#recover').hidden=select('#reproduce').hidden=true;
     select('#investigate').disabled=true;
     select('#checkTime').textContent='Status unavailable. '+error.message;
+    serviceSummary(null);
     logSnapshot=null;
     renderLog();
     for(const id of ['#checks','#findings'])select(id).replaceChildren();
@@ -599,6 +681,7 @@ async function refreshMonitor(action=''){
 select('#recover').onclick=()=>refreshMonitor('/recover');
 select('#reproduce').onclick=()=>refreshMonitor('/reproduce');
 select('#investigate').onclick=()=>fillPrompt('Which services failed? Show the RCA and recommended fixes.');
+refreshMonitor();
 setInterval(()=>{
-  if(!document.hidden&&!select('#incidents').hidden)refreshMonitor();
+  if(!document.hidden&&(!select('#incidents').hidden||select('#welcome').offsetWidth))refreshMonitor();
 },5000);
