@@ -22,6 +22,12 @@ public class Errors {
         "Provide valid JSON with a non-empty question or path (up to 1000 characters).");
   }
 
+  @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+  ProblemDetail oversized() {
+    return ProblemDetail.forStatusAndDetail(
+        HttpStatus.PAYLOAD_TOO_LARGE, "Upload a ZIP no larger than 50 MB.");
+  }
+
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception e) {
     if (e instanceof org.springframework.web.ErrorResponse error

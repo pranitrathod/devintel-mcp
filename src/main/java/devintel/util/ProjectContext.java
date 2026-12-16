@@ -14,13 +14,16 @@ public final class ProjectContext {
           "(?i)SQL/JPQL candidate (?:from|join|update|insert into|delete from) (?:\\w+\\.)?(\\w+)");
   private final List<SourceUnit> source;
   private final RequestFlow flows;
+  public final TextSources documents;
   private final Map<String, SourceUnit> mappings = new LinkedHashMap<>();
   public final long revision;
 
   public ProjectContext(List<SourceUnit> units) {
     revision = units.stream().mapToLong(u -> u.id == null ? 0 : u.id).max().orElse(0);
-    var production = units.stream().filter(u -> !u.path.contains("src/test/")).toList();
-    source = production.isEmpty() ? units : production;
+    documents = new TextSources(units);
+    var javaUnits = units.stream().filter(u -> !u.textSource()).toList();
+    var production = javaUnits.stream().filter(u -> !u.path.contains("src/test/")).toList();
+    source = production.isEmpty() ? javaUnits : production;
     flows = new RequestFlow(source, endpoints());
     for (var u : source) {
       var match = MAPPING.matcher(u.body);
@@ -32,6 +35,10 @@ public final class ProjectContext {
       var match = SQL.matcher(u.facts.split("\\nDecision trace\\n", 2)[0]);
       while (match.find()) mappings.putIfAbsent(match.group(1).toLowerCase(Locale.ROOT), u);
     }
+  }
+
+  public boolean hasJava() {
+    return !source.isEmpty();
   }
 
   public boolean namedOverview(String question) {
@@ -46,7 +53,7 @@ public final class ProjectContext {
   }
 
   public List<SourceUnit> flow(String question) {
-    if (!RequestFlow.requested(question)) return List.of();
+    if (source.isEmpty() || !RequestFlow.requested(question)) return List.of();
     var example =
         brief().evidence().stream().filter(u -> u.symbol.contains(".")).findFirst().orElse(null);
     return flows.find(question, example);

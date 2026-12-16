@@ -2,7 +2,7 @@
 
 [Save a tested build and restart on Windows](docs/RESTART.md) with the included PowerShell launcher.
 
-Import a Java project once in **Ask DevIntel**. In the same conversation you can ask how it works, look up PostgreSQL records, and compare the results with source files. The reader account and allowed tables are configured by the person running the app. Cloning a repository grants no database access.
+Import a source project once in **Ask DevIntel**. In the same conversation you can ask how it works, look up PostgreSQL records, and compare the results with source files. The reader account and allowed tables are configured by the person running the app. Cloning a repository grants no database access.
 
 The single-user sidebar and name questions use the same local display name, **Pranit** by default. Set `$env:DEVINTEL_DISPLAY_NAME = "Your preferred name"` before startup to change it. This is a display preference shared by all tabs, independent of the developer credit. It provides no authentication.
 
@@ -45,7 +45,13 @@ Ask **“How does this project work?”** for a representative request, or name 
 
 Expand **Source references** to check the Java. Select an API or table from the project index to prepare a question. The project index and service checks stay beside the chat. On narrow screens, use **Project index** above the conversation to toggle both panels. Selecting a method or table adds it to your draft. Use **New question** to forget the previous topic while keeping the project. A new import replaces the index for all tabs. If several tables are in scope, name the one you want. The project overview uses production Java first. The index includes Java tests as well.
 
-For a different project, set SOURCE_ROOT and the TARGET variables below, restart the app, and import `.` to read the authorized folder. You can also paste a GitHub repository URL. The private browser review of Petclinic is a static example. Use this application for live questions.
+### Import your own project
+
+1. Choose **Import project**. Paste a GitHub repository URL such as `https://github.com/mdn/beginner-html-site-styled`, upload a ZIP, or supply a local folder under `SOURCE_ROOT`. Remove credentials and confidential files first. The app stores indexed content in PostgreSQL. Filename exclusions cannot identify every secret.
+2. Open **Project index → Files**, filter by filename or path, and select a file to preview indexed excerpts. Choose **Ask about this file** to prepare an editable question. Try “Explain this website” and “Which stylesheets are linked in index.html?”
+3. Java uses compiler analysis for method traces. HTML summaries extract headings, links and resources. Other UTF-8 sources, documentation and unparseable Java files are searchable text with line references. DevIntel does not execute imported projects. Ollama can interpret retrieved excerpts. Import and preview also work offline with a local folder or ZIP.
+
+If GitHub is unreachable, use **Code → Download ZIP** on GitHub. A failed import keeps the previous index. Reimport after changing source. Database access is configured separately.
 
 **Stack** · Java 21 JDK, Maven, Spring Boot, Spring AI, Ollama, PostgreSQL, Spring Data JPA and JDBC. Spring Boot serves plain HTML, CSS and JavaScript.
 
@@ -134,19 +140,19 @@ Example query response with variable database timing
 
 ## Use your own authorized data
 
-- Configure SOURCE_ROOT before startup to allow a different local project. Import a path under it or a GitHub repository URL. Archive access uses the default branch. For private repositories prefer a local checkout or set GITHUB_READ_TOKEN with read-only access.
+- Configure SOURCE_ROOT before startup to allow a different local project. Import a path under it or a GitHub repository URL. Repository URLs use the default branch. For a subfolder use /tree/branch/folder with a single-segment branch name. For branch names containing slashes, use a ZIP or checkout. For private repositories prefer a local checkout or set GITHUB_READ_TOKEN with read-only access.
 - Set TARGET_HOST, TARGET_PORT, TARGET_DB, TARGET_SCHEMA, TARGET_TABLES (comma-separated), TARGET_USER and TARGET_PASSWORD before startup. Use one trusted schema and a dedicated reader with only USAGE and SELECT. Remote connections require verified TLS. Keep the internal JPA database separate. Skip live fixture tests against custom data.
 - Keep this single-user app on loopback. Import only approved, secret-free sources. Source text persists locally. Use local models only. No database rows or credentials are sent to the model.
 
 ## Boundaries
 
-One active index, up to 500 Java files, 250 KB each, 5 MB total and 6,000 declarations. Parsing does not resolve the entire classpath. Overloads, duplicate simple names, reflection, dynamic SQL and Spring dispatch can be ambiguous. Citations identify evidence. Verify model interpretations against the snippets.
+One active index, up to 1,500 text files, 1 MB each, 12 MB total and 10,000 declarations or excerpts. ZIP uploads are limited to 50 MB. Archives may expand to 150 MB and contain up to 30,000 entries. Large files, binaries, dependency folders, common key files and generated output can be skipped. For large repositories import a module. Parsing does not resolve the entire classpath. Overloads, duplicate simple names, reflection, dynamic SQL and Spring dispatch can be ambiguous. Citations identify evidence. Verify model interpretations against the snippets.
 
 Queries can be misunderstood. Inspect SQL and bindings. Execution supports one grouping key, one aggregate, AND filters, one sort, one join style and uniquely linked single-column foreign keys. Some explicit analytic requests use fixed Java templates. Other complex requests may be rejected or shown as unverified previews. A preview never reaches JDBC. A returned count covers this page only.
 
 ## Rehearse an interview
 
-Reimport your Java project after updating. This refreshes method branches, table references and source line numbers. Ask “What does HelpDesk do?”, “Explain PortfolioController.create” and “How are duplicate tickets prevented?” Inspect the referenced conditions before describing retries. An identical request can return the existing ticket. A changed payload with the same key can produce a conflict.
+Reimport your project after updating. This refreshes method branches, table references and source line numbers. Ask “What does HelpDesk do?”, “Explain PortfolioController.create” and “How are duplicate tickets prevented?” Inspect the referenced conditions before describing retries. An identical request can return the existing ticket. A changed payload with the same key can produce a conflict.
 
 DevIntel derives overviews, endpoint lists and supported decision flows from source. An annotation shows a declaration. Active profiles, overload resolution, reflection and actual execution still need runtime verification. The decision view handles simple nested conditions and early exits. It skips complex control flow. Open-ended questions still use Ollama, which can make mistakes.
 

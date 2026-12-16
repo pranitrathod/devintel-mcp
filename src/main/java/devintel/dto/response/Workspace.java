@@ -13,6 +13,7 @@ public record Workspace(
     boolean assetExamples,
     String displayName,
     String application,
+    List<String> files,
     List<Endpoint> endpoints) {
 
   /** Only send navigation metadata to the landing page, never the method bodies. */

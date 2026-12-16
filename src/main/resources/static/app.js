@@ -89,7 +89,10 @@ function openImport(){
   select('#location').focus();
 }
 document.querySelectorAll('[data-import]').forEach(b=>b.onclick=openImport);
-select('#fixture').onclick=()=>{select('#location').value='src/test/java/devintel/example'};
+const archive=select('#archive');
+archive.onchange=()=>{if(archive.files.length)select('#location').value='';};
+select('#location').oninput=()=>{archive.value='';};
+select('#fixture').onclick=()=>{archive.value='';select('#location').value='src/test/java/devintel/example'};
 select('#help').onclick=()=>select('#guide').showModal();
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 let timer;
@@ -187,7 +190,9 @@ async function request(path,body,method='POST'){
   const timeout=setTimeout(()=>controller.abort(),method==='GET'?15000:210000);
   const health=select('#health');
   try{
-    const response=await fetch('/api/'+path,{method,signal:controller.signal,cache:'no-store',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    const upload=body instanceof FormData;
+    const response=await fetch('/api/'+path,{method,signal:controller.signal,cache:'no-store',
+      headers:upload?{}:{'Content-Type':'application/json'},body:upload?body:body?JSON.stringify(body):undefined});
     if(response.ok){
       health.textContent='API online';
       health.classList.add('online');
@@ -231,57 +236,84 @@ for(const [image,title,text] of shortcuts){
   button.onclick=()=>fillPrompt(text);
 }
 
-let showTables=false;
+const preview=select('#filePreview');
+async function inspectFile(path){
+  select('#fileName').textContent=path;
+  const out=select('#fileExcerpts');
+  out.textContent='Loading indexed source…';
+  const askFile=select('#askFile');
+  askFile.disabled=true;
+  preview.showModal();
+  try{
+    const items=await request('source/file',{path});
+    if(!preview.open||select('#fileName').textContent!==path)return;
+    out.replaceChildren();
+    showEvidence(out,items);
+    out.querySelector('details').open=true;
+    askFile.disabled=false;
+    askFile.onclick=()=>{preview.close();selectSource('Code: Explain file '+path,path);};
+  }catch(error){out.textContent=error.message;}
+}
+let indexMode='api';
 function showIndex(){
+  const showTables=indexMode==='table';
+  const showFiles=indexMode==='file';
   const filter=select('#filterIndex').value.toLowerCase().trim();
   const out=select('#indexRows');
   out.replaceChildren();
   out.scrollTop=0;
   const info=workspaceInfo;
-  select('#apiList').setAttribute('aria-pressed',String(!showTables));
+  select('#apiList').setAttribute('aria-pressed',String(indexMode==='api'));
   select('#tableList').setAttribute('aria-pressed',String(showTables));
+  select('#fileList').setAttribute('aria-pressed',String(showFiles));
+  select('#fileList span').textContent=info?.files.length??'–';
   select('#apiList span').textContent=info?.endpoints.length??'–';
   select('#tableList span').textContent=info?.tables.length??'–';
   if(!info?.declarations){
-    add(out,'p',info?'Import a Java project to browse its APIs and table references.':'Source index unavailable.');
+    add(out,'p',info?'Import a project to browse its source files.':'Source index unavailable.');
     return;
   }
-  const rows=showTables?info.tables.slice().sort():info.endpoints;
+  const rows=showFiles?info.files:showTables?info.tables.slice().sort():info.endpoints;
   if(!rows.length){
     add(out,'p',showTables?'No explicit table references found.':'No Spring API methods found.');
     return;
   }
   for(const item of rows){
-    const title=showTables?item:item.symbol;
-    const subtitle=showTables?'':item.path.split('/').pop()+':'+item.line;
-    if(!(showTables?item:item.verb+' '+title+' '+item.path).toLowerCase().includes(filter))continue;
+    const title=showFiles?item.split('/').pop():showTables?item:item.symbol;
+    const subtitle=showFiles?(title===item?'':item):showTables?'':item.path.split('/').pop()+':'+item.line;
+    if(!((showFiles||showTables)?item:item.verb+' '+title+' '+item.path).toLowerCase().includes(filter))continue;
     const row=add(out,'button');
-    row.title=showTables?'Find source references to '+item:item.path+':'+item.line;
-    if(showTables)row.append(icon('database'));
+    row.title=showFiles?item:showTables?'Find source references to '+item:item.path+':'+item.line;
+    if(showFiles)row.append(icon('code'));
+    else if(showTables)row.append(icon('database'));
     else add(row,'span',item.verb,'verb '+item.verb);
     const label=add(row,'span',title,'method');
     if(subtitle)add(label,'small',subtitle);
     row.append(icon('arrow'));
     row.onclick=()=>{
-      const question=showTables?'Where is '+item+' used in the project?':'Explain the flow of '+item.symbol;
-      const draft=promptBox.disabled?queuedDraft:promptBox.value;
-      const next=draft.trim()?draft.trimEnd()+' '+title:question;
-      if(next.length>promptBox.maxLength){notify('The selection would exceed the question limit.');return;}
-      if(promptBox.disabled){
-        queuedDraft=next;
-        notify('Selection saved for the next question.');
-      }else fillPrompt(next);
+      if(showFiles){inspectFile(item);return;}
+      selectSource(showTables?'Where is '+item+' used in the project?':'Explain the flow of '+item.symbol,title);
     };
   }
   if(!out.childElementCount)add(out,'p','No matches. Try another filter.');
 }
-function changeIndex(tables){
-  showTables=tables;
+function selectSource(question,title){
+  const draft=promptBox.disabled?queuedDraft:promptBox.value;
+  const next=draft.trim()?draft.trimEnd()+' '+title:question;
+  if(next.length>promptBox.maxLength){notify('The selection would exceed the question limit.');return;}
+  if(promptBox.disabled){
+    queuedDraft=next;
+    notify('Selection saved for the next question.');
+  }else fillPrompt(next);
+}
+function changeIndex(mode){
+  indexMode=mode;
   select('#filterIndex').value='';
   showIndex();
 }
-select('#apiList').onclick=()=>changeIndex(false);
-select('#tableList').onclick=()=>changeIndex(true);
+select('#apiList').onclick=()=>changeIndex('api');
+select('#tableList').onclick=()=>changeIndex('table');
+select('#fileList').onclick=()=>changeIndex('file');
 select('#filterIndex').oninput=showIndex;
 let queuedDraft='';
 function fillPrompt(text){
@@ -310,17 +342,18 @@ async function workspace(importedName){
       sessionStorage.setItem('devintel-revision',String(info.revision));
     }
     const sameIndex=sessionStorage.getItem('devintel-revision')===String(info.revision);
-    const name=info.declarations?(sameIndex&&sessionStorage.getItem('devintel-label')||info.application||'Indexed Java project'):'Choose project';
+    const name=info.declarations?(sameIndex&&sessionStorage.getItem('devintel-label')||info.application||'Indexed project'):'Choose project';
     select('#assetShortcut').hidden=select('#assetExamples').hidden=!info.assetExamples;
     select('#projectName').textContent=select('#scopeName').textContent=name;
     select('#projectTitle').textContent=info.declarations?name:'Project workspace';
     select('#switchProject').replaceChildren(icon('folderPlus'),info.declarations?'Switch project':'Import project');
     select('#flowShortcut').hidden=!info.declarations;
+    select('#flowShortcut').lastChild.textContent=info.endpoints.length?'Trace a request':'Explain project';
     select('#askHint').textContent=info.declarations
-      ? info.declarations.toLocaleString()+' Java declarations  ·  '+info.endpoints.length+' API methods  ·  '+info.tables.length+' table references'
-      : 'Connect a GitHub repository or a local Java project.';
-    if(indexChanged)changeIndex(!info.endpoints.length&&info.tables.length>0);
-    statusLine.textContent=info.declarations?info.declarations+' declarations':'No active index';
+      ? info.files.length.toLocaleString()+' files  ·  '+info.endpoints.length+' API methods  ·  '+info.tables.length+' table references'
+      : 'Import a GitHub repository, local folder or ZIP.';
+    if(indexChanged)changeIndex(info.endpoints.length?'api':'file');
+    statusLine.textContent=info.declarations?info.files.length+' files':'No active index';
     select('#target').textContent=info.database;
     select('#displayName').textContent=info.displayName||'Local user';
     select('#avatar').textContent=Array.from(info.displayName||'?')[0].toUpperCase();
@@ -370,9 +403,11 @@ function resetChat(){
 select('#project').onsubmit=async event=>{
   event.preventDefault();
   const path=select('#location').value.trim();
-  if(!path){select('#importStatus').textContent='Enter a repository URL or folder path.';return;}
+  const zip=archive.files[0];
+  if(!path&&!zip){select('#importStatus').textContent='Enter a GitHub URL, folder path or select a ZIP.';return;}
+  if(zip?.size>50*1024*1024){select('#importStatus').textContent='Choose a ZIP smaller than 50 MB.';return;}
   const out=select('#importStatus');
-  out.textContent='Reading Java files and building the index…';
+  out.textContent='Reading source files and building the index…';
   out.className='pending';
   busy(true);
   const keepOpen=e=>e.preventDefault();
@@ -380,8 +415,10 @@ select('#project').onsubmit=async event=>{
   importer.querySelector('.close').disabled=true;
   try{
     const draft=workspaceInfo?.declarations?'':promptBox.value;
-    const result=await request('source/import',{path});
-    const label=path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.git$/,'');
+    const body=zip?new FormData():{path};
+    if(zip)body.append('file',zip);
+    const result=await request(zip?'source/import/zip':'source/import',body);
+    const label=zip?zip.name.replace(/\.zip$/i,''):path.split(/[?#]/)[0].split('/tree/')[0].split(/[\\/]/).filter(Boolean).pop()?.replace(/\.git$/i,'');
     const name=path==='src/test/java/devintel/example'?'Order lookup example':label&&label!=='.'?label:'Local project';
     resetChat();
     promptBox.value=draft;
@@ -390,7 +427,12 @@ select('#project').onsubmit=async event=>{
     importer.close();
     openView('ask');
     await workspace(name);
-    notify(result.declarations+' declarations indexed');
+    const report=[result.files+' files indexed'];
+    if(result.javaFallbacks)report.push(result.javaFallbacks+' Java files indexed as text');
+    if(result.skipped)report.push(result.skipped+' unreadable, empty or oversized files skipped');
+    if(result.embeddingFailed)report.push('Embeddings unavailable. Text search remains active.');
+    notify(report.join(' · '));
+    archive.value='';
   }catch(error){out.className='error';out.textContent=error.message;}
   finally{
     importer.removeEventListener('cancel',keepOpen);

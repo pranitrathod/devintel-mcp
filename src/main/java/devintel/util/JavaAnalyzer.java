@@ -16,6 +16,10 @@ public class JavaAnalyzer {
           "(?i)\\b(from|join|update|insert\\s+into|delete\\s+from)\\s+([a-z_][\\w.]*)");
 
   public List<SourceUnit> parse(Map<String, String> files) {
+    return parse(files, false);
+  }
+
+  public List<SourceUnit> parse(Map<String, String> files, boolean tolerateErrors) {
     var compiler = ToolProvider.getSystemJavaCompiler();
     if (compiler == null) throw new Problem("Use a full Java 21 JDK for indexing.");
     List<SourceUnit> result = new ArrayList<>();
@@ -48,10 +52,13 @@ public class JavaAnalyzer {
       throw new Problem("Java parsing failed.");
     }
     for (var d : diagnostics.getDiagnostics())
-      if (d.getKind() == Diagnostic.Kind.ERROR)
-        throw new Problem(
-            "Syntax error at " + names.get(d.getSource().toUri()) + ":" + d.getLineNumber());
-    if (result.isEmpty() || result.size() > 6000)
+      if (d.getKind() == Diagnostic.Kind.ERROR) {
+        var path = d.getSource() == null ? null : names.get(d.getSource().toUri());
+        if (!tolerateErrors || path == null)
+          throw new Problem("Syntax error at " + path + ":" + d.getLineNumber());
+        result.removeIf(u -> path.equals(u.path));
+      }
+    if (!tolerateErrors && (result.isEmpty() || result.size() > 6000))
       throw new Problem("Select a Java project with 1–6000 declarations.");
     return result;
   }

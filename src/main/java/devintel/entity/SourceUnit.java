@@ -9,6 +9,7 @@ public class SourceUnit {
   @GeneratedValue(strategy = GenerationType.SEQUENCE)
   public Long id;
 
+  @Column(columnDefinition = "text")
   public String symbol;
 
   @Column(columnDefinition = "text")
@@ -41,6 +42,10 @@ public class SourceUnit {
     this.body = body;
     this.facts = facts;
     this.links = links;
+  }
+
+  public boolean textSource() {
+    return facts.startsWith("Text source");
   }
 
   public String citation() {

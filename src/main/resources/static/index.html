@@ -72,6 +72,7 @@
         <div class="indexBar">
           <div id="indexTabs" role="group" aria-label="Project index">
             <button id="apiList" aria-pressed="true">APIs <span>0</span></button>
+            <button id="fileList" aria-pressed="false">Files <span>0</span></button>
             <button id="tableList" aria-pressed="false">Tables <span>0</span></button>
           </div>
           <label data-icon="search"><input type="search" id="filterIndex" placeholder="Filter" aria-label="Filter the project index"></label>
@@ -110,7 +111,7 @@
   </section>
   <section id="source" class="tool" hidden>
     <span class="tile" data-icon="code"></span><h1>Source explorer</h1>
-    <p>Find Java classes, endpoints, tables and their callers in the current index.</p>
+    <p>Search source files, text, Java methods, endpoints and table references.</p>
     <button class="secondary" data-import data-icon="folderPlus">Import project</button>
     <form id="search"><input name="question" maxlength="1000" aria-label="Search source" placeholder="Search for a method, class or table" required><button class="primary" data-icon="search">Search</button></form>
     <article></article>
@@ -128,14 +129,24 @@
     <div id="assetExamples" hidden><h3>Asset query examples</h3><div id="examples"></div></div><article></article>
   </section>
 </main>
+<dialog id="filePreview" aria-labelledby="fileName">
+  <button class="icon close" data-icon="close" aria-label="Close"></button>
+  <h3 id="fileName"></h3>
+  <p>Indexed excerpts · expand to inspect source lines</p>
+  <div id="fileExcerpts"></div>
+  <button id="askFile" class="primary" data-icon="chat">Ask about this file</button>
+</dialog>
 <dialog id="importer" aria-labelledby="import-title">
   <button class="icon close" data-icon="close" aria-label="Close"></button>
   <h3 id="import-title">Import project</h3>
-  <p>Use a GitHub repository or a directory inside your configured source root. A successful import replaces the active index and clears this chat.</p>
+  <p>Import approved source only. A successful import replaces the current project and clears this chat.</p>
   <form id="project">
     <label for="location">GitHub URL or local folder</label>
-    <input id="location" name="path" maxlength="1000" required placeholder="https://github.com/owner/repository">
+    <input id="location" name="path" maxlength="1000" placeholder="https://github.com/owner/repository">
     <button type="button" class="link" id="fixture" data-icon="code">Select bundled order example</button>
+    <label for="archive">Or upload a ZIP from your computer</label>
+    <input type="file" id="archive" accept=".zip,application/zip">
+    <p class="importHint">GitHub → Code → Download ZIP. Up to 50 MB. Java, HTML, CSS, scripts and other UTF-8 source files are indexed locally. Remove credentials before importing.</p>
     <div role="status" id="importStatus"></div>
     <button class="primary" data-icon="upload">Import project</button>
   </form>

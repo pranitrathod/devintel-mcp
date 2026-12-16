@@ -367,3 +367,19 @@ main{container-type:inline-size}
   .started #switchMode{font-size:12px;gap:5px}
   #checkSummary{font-size:11px}
 }
+
+#importer .importHint{font-size:12px}
+#archive{padding:8px;font-size:13px}
+#archive::file-selector-button{background:var(--tint);color:var(--mint);border:0;border-radius:5px;padding:7px 10px;margin-right:10px;cursor:pointer}
+#importStatus:not(:empty){margin-top:12px;font-size:13px}
+#codePanel{container-type:inline-size}
+@container (max-width:435px){
+  .indexBar{flex-wrap:wrap;gap:0;padding-bottom:9px}
+  .indexBar label{width:100%}
+  #indexTabs{width:100%;justify-content:space-between}
+}
+
+#filePreview{width:min(810px,94vw);max-width:94vw;max-height:86dvh}
+#fileName{overflow-wrap:anywhere;padding-right:34px;font:600 16px Consolas,monospace}
+#fileExcerpts{margin-top:12px;max-height:54dvh;overflow:auto;overflow-wrap:anywhere}
+#fileExcerpts pre{font-size:12px}
