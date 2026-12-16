@@ -64,7 +64,7 @@ function openView(id){
   window.scrollTo(0,0);
   document.title='DevIntel · '+select('#page').textContent;
   if(id==='incidents')refreshMonitor();
-  if(id==='ask'&&thread.childElementCount)promptBox.focus();
+  if(id==='ask'&&thread.childElementCount){setPanel(false);promptBox.focus({preventScroll:true});}
 }
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
 function theme(light){
@@ -179,7 +179,7 @@ function resetView(){
   promptBox.value='';
 }
 function busy(value){
-  for(const button of document.querySelectorAll('#chat button,#project button,#clear,#switchMode,[data-import],#suggestions button'))button.disabled=value;
+  for(const button of document.querySelectorAll('#chat button,#project button,#clear,[data-import],#suggestions button'))button.disabled=value;
   promptBox.disabled=value;
 }
 async function request(path,body,method='POST'){
@@ -262,7 +262,16 @@ function showIndex(){
     const label=add(row,'span',title,'method');
     if(subtitle)add(label,'small',subtitle);
     row.append(icon('arrow'));
-    row.onclick=()=>fillPrompt(showTables?'Where is '+item+' used in the project?':'Explain the flow of '+item.symbol);
+    row.onclick=()=>{
+      const question=showTables?'Where is '+item+' used in the project?':'Explain the flow of '+item.symbol;
+      const draft=promptBox.disabled?queuedDraft:promptBox.value;
+      const next=draft.trim()?draft.trimEnd()+' '+title:question;
+      if(next.length>promptBox.maxLength){notify('The selection would exceed the question limit.');return;}
+      if(promptBox.disabled){
+        queuedDraft=next;
+        notify('Selection saved for the next question.');
+      }else fillPrompt(next);
+    };
   }
   if(!out.childElementCount)add(out,'p','No matches. Try another filter.');
 }
@@ -274,6 +283,7 @@ function changeIndex(tables){
 select('#apiList').onclick=()=>changeIndex(false);
 select('#tableList').onclick=()=>changeIndex(true);
 select('#filterIndex').oninput=showIndex;
+let queuedDraft='';
 function fillPrompt(text){
   if(promptBox.disabled)return;
   openView('ask');
@@ -331,19 +341,27 @@ async function workspace(importedName){
     notify(error.message);
   }
 }
-function showConversation(active){
-  select('#ask').classList.toggle('started',active);
-  thread.hidden=!active;
-  const toggle=select('#switchMode');
-  toggle.hidden=!active&&!thread.childElementCount;
-  toggle.replaceChildren(icon(active?'panel':'chat'),active?'Project overview':'Back to conversation');
+const ask=select('#ask');
+const panelToggle=select('#switchMode');
+function setPanel(expanded){
+  ask.classList.toggle('panelOpen',expanded);
+  panelToggle.setAttribute('aria-expanded',String(expanded));
 }
-select('#switchMode').onclick=()=>{
-  showConversation(thread.hidden);
-  if(thread.hidden){refreshMonitor();window.scrollTo(0,0);}
-  else thread.lastElementChild?.scrollIntoView({block:'start'});
-};
+function showConversation(active){
+  ask.classList.toggle('started',active);
+  thread.hidden=!active;
+  setPanel(false);
+}
+panelToggle.onclick=()=>setPanel(!ask.classList.contains('panelOpen'));
+ask.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&ask.classList.contains('panelOpen')){
+    setPanel(false);
+    panelToggle.focus();
+  }
+});
+promptBox.addEventListener('focus',()=>setPanel(false));
 function resetChat(){
+  queuedDraft='';
   resetView();
   showConversation(false);
   select('#history').replaceChildren();
@@ -511,9 +529,11 @@ select('#chat').onsubmit=async event=>{
     clearTimeout(timer);
     turn.className='';
     busy(false);
-    if(!select('#ask').hidden){
+    if(queuedDraft){promptBox.value=queuedDraft;queuedDraft='';}
+    if(!ask.hidden){
       heading.scrollIntoView({block:'start'});
-      promptBox.focus({preventScroll:true});
+      if(!ask.classList.contains('panelOpen')&&!select('#overview').contains(document.activeElement))
+        promptBox.focus({preventScroll:true});
     }
   }
 };
@@ -607,7 +627,11 @@ function serviceSummary(snapshot){
   const panel=select('#serviceRows');
   panel.replaceChildren();
   const label=select('#monitorLabel');
-  if(!snapshot){label.textContent='Service checks unavailable';return;}
+  const summary=select('#checkSummary');
+  const failures=snapshot?.checks.filter(check=>!check.up).length;
+  summary.classList.toggle('alert',Boolean(failures));
+  if(!snapshot){summary.textContent='Checks unavailable';label.textContent='Service checks unavailable';return;}
+  summary.textContent=(snapshot.demo?'Synthetic':'HTTP')+' · '+(failures?failures+' failed':'All passed');
   const time=new Date(snapshot.checkedAt).toLocaleTimeString();
   label.textContent=(snapshot.demo?'Synthetic transactions':'HTTP probes')+' · '+time;
   for(const check of snapshot.checks){
@@ -683,5 +707,5 @@ select('#reproduce').onclick=()=>refreshMonitor('/reproduce');
 select('#investigate').onclick=()=>fillPrompt('Which services failed? Show the RCA and recommended fixes.');
 refreshMonitor();
 setInterval(()=>{
-  if(!document.hidden&&(!select('#incidents').hidden||select('#welcome').offsetWidth))refreshMonitor();
+  if(!document.hidden&&(!select('#incidents').hidden||!ask.hidden))refreshMonitor();
 },5000);

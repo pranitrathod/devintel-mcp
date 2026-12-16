@@ -43,7 +43,9 @@
     <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
   </header>
   <section id="ask">
-    <button id="switchMode" hidden data-icon="panel"></button>
+    <button id="switchMode" aria-expanded="false" aria-controls="overview" data-icon="panel">
+      <span>Project index</span><span id="checkSummary">Service checks</span><span data-icon="down"></span>
+    </button>
     <div id="welcome">
       <div class="projectIntro">
         <span class="projectMark" data-icon="branch"></span>
@@ -64,7 +66,7 @@
       </form>
       <div id="suggestions"></div>
     </div>
-    <div id="overview">
+    <div id="overview" role="region" aria-label="Project index and service checks">
       <div class="deskPanel" id="codePanel">
         <div class="panelHead"><h3 data-icon="code">Project index</h3><button data-open="source">Explore source <span data-icon="arrow"></span></button></div>
         <div class="indexBar">

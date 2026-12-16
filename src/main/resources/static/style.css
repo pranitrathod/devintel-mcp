@@ -88,10 +88,8 @@ textarea{display:block;resize:vertical}
 #send{height:38px;white-space:nowrap}
 .note{justify-content:center;gap:7px;color:var(--dim);font-size:12px;margin-top:25px}
 .note svg{width:13px}
-#ask.started{padding:0;justify-content:flex-start;background:none}
 .started #welcome,.started #suggestions,.started .note{display:none}
 #conversation{overflow-wrap:anywhere}
-.started #composer{margin-top:auto;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 14%);padding:20px 0;z-index:1}
 .started #chat textarea{min-height:48px}
 #conversation .question{text-transform:none;color:var(--ink);white-space:pre-wrap;margin:32px 0 16px;padding-top:24px;border-top:1px solid var(--line);font-size:clamp(19px,2.2vw,26px);line-height:1.35;letter-spacing:-.5px;scroll-margin:16px}
 #conversation .question:first-child{border:0;padding-top:0}
@@ -256,7 +254,6 @@ kbd{border-color:var(--line);color:var(--dim)}
 #suggestions button:hover,.panelHead button:hover,.panelFoot button:hover{color:var(--ink);text-decoration:underline}
 #suggestions svg,.panelHead button svg,.panelFoot svg{height:15px;width:15px;color:var(--mint)}
 #overview{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(258px,1fr);align-items:start;gap:18px;margin-top:26px}
-.started #overview,.started #welcome,.started #suggestions{display:none}
 .deskPanel{background:var(--rail);border:1px solid var(--line);border-radius:11px;overflow:hidden}
 .panelHead,.panelFoot,.indexBar{padding:0 18px}
 .panelHead{min-height:54px;border-bottom:1px solid var(--line)}
@@ -318,7 +315,55 @@ kbd{border-color:var(--line);color:var(--dim)}
 .brand{gap:7px;padding-inline:2px}
 .brandText small{font-size:10px;white-space:normal}
 .tool>p,dialog p{color:var(--sub);margin:12px 0 0}
-#switchMode{align-self:flex-start;margin:0 4% 16px;font-size:13px;color:var(--mint);padding:6px 0}
-.started #switchMode{margin:18px auto 0;width:min(800px,91%);justify-content:start}
-#switchMode:hover{text-decoration:underline}
 @media(max-width:590px){#switchProject svg{display:none}}
+
+/* During a conversation only the transcript and the project tools scroll. */
+main{container-type:inline-size}
+#switchMode{display:none}
+#ask.started{
+  height:calc(100dvh - 64px);min-height:0;padding:18px clamp(14px,2.2cqw,36px);
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(326px,32cqw,415px);
+  grid-template-rows:minmax(0,1fr) auto;column-gap:clamp(16px,2cqw,32px)
+}
+.started #conversation,.started #composer{width:100%;max-width:860px;min-width:0}
+.started #conversation{grid-area:1/1;overflow:auto;scroll-padding:8px;padding:0 10px 12px 0;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.started #composer{grid-area:2/1;padding-top:12px}
+.started #overview{
+  grid-area:1/2/3/3;align-self:start;width:100%;margin:0;
+  max-height:100%;overflow:auto;grid-template-columns:minmax(0,1fr);gap:14px;
+  grid-auto-rows:max-content;scrollbar-width:thin;scrollbar-color:var(--edge) transparent
+}
+.started #indexRows{max-height:clamp(136px,calc(100dvh - 540px),38dvh)}
+.started #indexRows button{padding:9px 13px;gap:9px}
+.started .method{font-size:12px}
+.started .panelHead,.started .indexBar,.started #serviceRows,.started .panelFoot{padding-inline:14px}
+.started .panelHead{min-height:44px}
+.started #monitorLabel{padding:10px 14px 0}
+.started #serviceRows>div{padding:10px 0;gap:4px}
+.started #serviceRows small{font-size:11px}
+.started #indexTabs{gap:12px}
+.started #indexTabs button{padding:11px 0}
+.started #scope{max-width:42%}
+@container (max-width:915px){
+  #ask.started{height:calc(100dvh - 64px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;padding:0 4% 12px}
+  .started #switchMode{display:flex;grid-area:1/1;justify-content:start;gap:8px;font-size:13px;padding:12px 0;color:var(--mint);border-bottom:1px solid var(--line);border-radius:0}
+  #switchMode span:last-child{display:flex}
+  #switchMode[aria-expanded=true] span:last-child{transform:rotate(180deg)}
+  #checkSummary{font-size:12px;color:var(--good);margin-left:auto}
+  #checkSummary.alert{color:var(--warn)}
+  .started #conversation{grid-area:2/1;padding-top:14px}
+  .started #composer{grid-area:3/1}
+  .started #overview{display:none;grid-area:2/1;align-self:stretch;padding:10px 0;background:var(--bg);z-index:2}
+  .started.panelOpen #overview{display:grid}
+  .started.panelOpen #conversation{visibility:hidden}
+  .started #indexRows{max-height:24dvh}
+}
+@media(max-width:590px){
+  #ask.started{height:calc(100dvh - 54px)}
+  .started #composer{padding-top:6px}
+  .started #chat textarea{max-height:20dvh;min-height:40px}
+}
+@media(max-width:365px){
+  .started #switchMode{font-size:12px;gap:5px}
+  #checkSummary{font-size:11px}
+}
