@@ -86,115 +86,123 @@ public class SqlCompiler {
       String from = fromClause();
       String group = empty(plan.groupBy()) ? null : column(plan.groupBy()).sql();
       String function = choice(plan.aggregate(), "", "COUNT", "SUM", "AVG", "MIN", "MAX");
-      String select;
-      String expression = null;
-      if (!function.isEmpty()) {
-        String measure =
-            empty(plan.measure()) || "*".equals(plan.measure())
-                ? "*"
-                : column(plan.measure()).sql();
-        if (measure.equals("*") && !function.equals("COUNT"))
-          throw new Problem("Select a numeric measure.");
-        expression = function + "(" + measure + ")";
-        select = (group == null ? "" : group + ", ") + expression + " AS metric";
-        if (plan.havingGreaterThan() != null) {
-          params.put("threshold", plan.havingGreaterThan());
-        }
-      } else {
-        if (group != null || plan.havingGreaterThan() != null)
-          throw new Problem("Grouping requires an aggregate.");
-        List<String> fields = new ArrayList<>();
-        if (plan.columns().isEmpty() || plan.columns().equals(List.of("*"))) {
-          if (joined.size() == 1) fields.add("*");
-          else
-            for (String table : joined)
-              for (String name : catalog.tables().get(table).columns().keySet())
-                fields.add(column(table + "." + name).aliased());
-        } else for (String name : plan.columns()) fields.add(column(name).aliased());
-        select = String.join(", ", fields);
-      }
+      String aggregate = aggregateExpression(function);
+      String select = selectColumns(group, aggregate);
       String sql = "SELECT " + select + "\nFROM " + from;
-      List<String> predicates = new ArrayList<>();
-      for (var filter : plan.filters()) {
-        var col = column(filter.column());
-        String op = choice(filter.operator(), "=", "<>", ">", ">=", "<", "<=", "LIKE", "ILIKE");
-        String key = "p" + predicates.size();
-        params.put(key, convert(filter.value(), col.type()));
-        predicates.add(col.sql() + " " + op + " :" + key);
-      }
-      if (!predicates.isEmpty()) sql += "\nWHERE " + String.join(" AND ", predicates);
+      sql += whereClause();
       if (group != null) sql += "\nGROUP BY " + group;
-      if (plan.havingGreaterThan() != null) sql += "\nHAVING " + expression + " > :threshold";
-      if (!empty(plan.orderBy())) {
-        String sort =
-            "metric".equalsIgnoreCase(plan.orderBy()) && !function.isEmpty()
-                ? "metric"
-                : column(plan.orderBy()).sql();
-        sql += "\nORDER BY " + sort + " " + choice(plan.direction(), "ASC", "DESC");
-      }
+      if (plan.havingGreaterThan() != null) sql += "\nHAVING " + aggregate + " > :threshold";
+      sql += orderByClause(!function.isEmpty());
+
       int limit = plan.limit() == null ? 100 : Math.min(plan.limit(), 100);
       int offset = plan.offset() == null ? 0 : plan.offset();
       if (limit < 1 || offset < 0 || offset > 100000)
         throw new Problem("Limit must be positive and offset between 0 and 100000.");
       sql += "\nLIMIT " + limit + " OFFSET " + offset;
-      return new StatementPlan(
-          sql,
-          params,
-          (function.isEmpty()
-                  ? "Read rows"
-                  : function
-                      + " "
-                      + Objects.toString(plan.measure(), "*")
-                      + (group == null ? "" : " per " + group))
-              + " from "
-              + String.join(", ", joined)
-              + ". "
-              + predicates.size()
-              + " bound filters. Up to "
-              + limit
-              + " rows.");
+      return new StatementPlan(sql, params, describe(function, group, limit));
     }
 
-    String fromClause() {
+    private String aggregateExpression(String function) {
+      if (function.isEmpty()) return "";
+      String measure = plan.measure();
+      if (empty(measure) || measure.equals("*")) {
+        if (!function.equals("COUNT")) throw new Problem("Select a numeric measure.");
+        return "COUNT(*)";
+      }
+      return function + "(" + column(measure).sql() + ")";
+    }
+
+    private String selectColumns(String group, String aggregate) {
+      if (!aggregate.isEmpty()) {
+        if (plan.havingGreaterThan() != null) params.put("threshold", plan.havingGreaterThan());
+        String prefix = group == null ? "" : group + ", ";
+        return prefix + aggregate + " AS metric";
+      }
+      if (group != null || plan.havingGreaterThan() != null)
+        throw new Problem("Grouping requires an aggregate.");
+
+      boolean allColumns = plan.columns().isEmpty() || plan.columns().equals(List.of("*"));
+      if (allColumns && joined.size() == 1) return "*";
+
+      // Include table names in aliases so joined columns with the same name stay distinct.
+      List<String> fields = new ArrayList<>();
+      if (allColumns) {
+        for (String table : joined) {
+          for (String name : catalog.tables().get(table).columns().keySet()) {
+            fields.add(column(table + "." + name).aliased());
+          }
+        }
+      } else {
+        for (String name : plan.columns()) fields.add(column(name).aliased());
+      }
+      return String.join(", ", fields);
+    }
+
+    private String whereClause() {
+      List<String> predicates = new ArrayList<>();
+      for (var filter : plan.filters()) {
+        Column field = column(filter.column());
+        String operator =
+            choice(filter.operator(), "=", "<>", ">", ">=", "<", "<=", "LIKE", "ILIKE");
+        String key = "p" + predicates.size();
+        params.put(key, convert(filter.value(), field.type()));
+        predicates.add(field.sql() + " " + operator + " :" + key);
+      }
+      return predicates.isEmpty() ? "" : "\nWHERE " + String.join(" AND ", predicates);
+    }
+
+    private String orderByClause(boolean hasAggregate) {
+      if (empty(plan.orderBy())) return "";
+      boolean sortByMetric = hasAggregate && "metric".equalsIgnoreCase(plan.orderBy());
+      String sort = sortByMetric ? "metric" : column(plan.orderBy()).sql();
+      return "\nORDER BY " + sort + " " + choice(plan.direction(), "ASC", "DESC");
+    }
+
+    private String describe(String function, String group, int limit) {
+      String action = "Read rows";
+      if (!function.isEmpty()) {
+        action = function + " " + Objects.toString(plan.measure(), "*");
+        if (group != null) action += " per " + group;
+      }
+      return "%s from %s. %d bound filters. Up to %d rows."
+          .formatted(action, String.join(", ", joined), plan.filters().size(), limit);
+    }
+
+    private String fromClause() {
       String join = choice(plan.joinType(), "INNER", "LEFT");
       StringBuilder result = new StringBuilder();
       for (String raw : plan.tables()) {
         String table = resolve(raw, catalog.tables().keySet(), "table");
         if (joined.contains(table))
           throw new Problem("Repeated table or self-join requires a preview.");
-        if (!joined.isEmpty()) {
-          var candidates =
-              catalog.links().stream()
-                  .filter(
-                      f ->
-                          (table.equals(f.child()) && joined.contains(f.parent()))
-                              || (table.equals(f.parent()) && joined.contains(f.child())))
-                  .toList();
-          if (candidates.size() != 1)
-            throw new Problem(
-                "No unique foreign key between "
-                    + table
-                    + " and "
-                    + joined
-                    + ". Specify the intermediate tables or clarify the relationship.");
-          Link fk = candidates.getFirst();
-          result.append(
-              "\n"
-                  + join
-                  + " JOIN "
-                  + qualified(table)
-                  + " ON "
-                  + quote(fk.child())
-                  + "."
-                  + quote(fk.column())
-                  + " = "
-                  + quote(fk.parent())
-                  + "."
-                  + quote(fk.referenced()));
-        } else result.append(qualified(table));
+        if (joined.isEmpty()) {
+          result.append(qualified(table));
+        } else {
+          Link link = findJoinKey(table);
+          String child = quote(link.child()) + "." + quote(link.column());
+          String parent = quote(link.parent()) + "." + quote(link.referenced());
+          result.append("\n%s JOIN %s ON %s = %s".formatted(join, qualified(table), child, parent));
+        }
         joined.add(table);
       }
       return result.toString();
+    }
+
+    private Link findJoinKey(String table) {
+      List<Link> candidates = new ArrayList<>();
+      for (Link link : catalog.links()) {
+        boolean joinsParent = table.equals(link.child()) && joined.contains(link.parent());
+        boolean joinsChild = table.equals(link.parent()) && joined.contains(link.child());
+        if (joinsParent || joinsChild) candidates.add(link);
+      }
+      if (candidates.size() != 1)
+        throw new Problem(
+            "No unique foreign key between "
+                + table
+                + " and "
+                + joined
+                + ". Specify the intermediate tables or clarify the relationship.");
+      return candidates.getFirst();
     }
 
     String qualified(String table) {

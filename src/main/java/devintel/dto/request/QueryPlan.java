@@ -19,6 +19,42 @@ public record QueryPlan(
     String ambiguity) {
   public record Filter(String column, String operator, String value) {}
 
+  public static QueryPlan read(String table, List<Filter> filters) {
+    return new QueryPlan(
+        List.of(table),
+        List.of(),
+        filters,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
+  }
+
+  public static QueryPlan countBy(String table, String column, Integer threshold) {
+    return new QueryPlan(
+        List.of(table),
+        List.of(),
+        List.of(),
+        null,
+        "COUNT",
+        "*",
+        column,
+        threshold,
+        "metric",
+        "DESC",
+        null,
+        null,
+        null,
+        null);
+  }
+
   // A small model can copy a single requested ID onto every foreign key in a join.
   // Only normalize a single, explicit equality followed by an optional projection.
   public QueryPlan groundEquality(String question) {

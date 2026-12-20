@@ -23,13 +23,13 @@ class ChatRobustnessTest {
         "Valid [1] and invalid [5]"
       })
   void rejectsUncitedAndUnavailableReferences(String draft) {
-    assertThrows(Problem.class, () -> ProjectChatImpl.checkedInterpretation(draft, 2));
+    assertThrows(Problem.class, () -> SourceExplainer.checkedInterpretation(draft, 2));
   }
 
   @Test
   void acceptsMultipleGroundedLines() {
     String text = "Checks input [1]\n\nDelegates [1] [2]";
-    assertEquals("Model interpretation\n" + text, ProjectChatImpl.checkedInterpretation(text, 2));
+    assertEquals("Model interpretation\n" + text, SourceExplainer.checkedInterpretation(text, 2));
   }
 
   @ParameterizedTest
