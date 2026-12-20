@@ -93,9 +93,19 @@ public class LocalModel {
   }
 
   public float[] embed(String text) {
-    if (!enabled) return null;
+    return enabled ? embedBatch(List.of(text)).getFirst() : null;
+  }
+
+  public List<float[]> embedBatch(List<String> texts) {
+    if (!enabled || texts.isEmpty()) return List.of();
     try {
-      return encoder.embed(text.substring(0, Math.min(480, text.length())));
+      var inputs =
+          texts.stream().map(text -> text.substring(0, Math.min(480, text.length()))).toList();
+      var vectors = encoder.embed(inputs);
+      if (vectors.size() != inputs.size()
+          || vectors.stream().anyMatch(v -> v == null || v.length == 0))
+        throw new IllegalStateException("Incomplete embedding response");
+      return vectors;
     } catch (RuntimeException e) {
       throw new Problem(
           HttpStatus.SERVICE_UNAVAILABLE,

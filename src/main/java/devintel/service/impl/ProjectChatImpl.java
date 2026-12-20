@@ -6,7 +6,6 @@ import devintel.dao.AssetDao;
 import devintel.dto.response.*;
 import devintel.entity.SourceUnit;
 import devintel.exception.Problem;
-import devintel.repository.SourceRepository;
 import devintel.service.*;
 import devintel.util.*;
 import jakarta.servlet.http.HttpSession;
@@ -21,7 +20,7 @@ public class ProjectChatImpl implements ProjectChat {
   private static final Pattern REFERENCE =
       Pattern.compile(
           "(?i)\\b(?:(?:this|that|the same) tables?|these tables|those tables|it|them)\\b");
-  private final SourceRepository repository;
+  private final ProjectIndex index;
   private final EvidenceSearch search;
   private final LocalModel model;
   private final AssetDao reader;
@@ -41,7 +40,7 @@ public class ProjectChatImpl implements ProjectChat {
       long revision, String question, List<String> tables, String key, String value) {}
 
   public ProjectChatImpl(
-      SourceRepository repository,
+      ProjectIndex index,
       EvidenceSearch search,
       LocalModel model,
       AssetDao reader,
@@ -55,7 +54,7 @@ public class ProjectChatImpl implements ProjectChat {
     this.guide = guide;
     this.monitor = monitor;
     this.weather = weather;
-    this.repository = repository;
+    this.index = index;
     this.search = search;
     this.model = model;
     this.reader = reader;
@@ -63,21 +62,8 @@ public class ProjectChatImpl implements ProjectChat {
     this.target = target;
   }
 
-  // Imports replace the entire index and assign fresh sequence IDs in a single transaction.
-  private record Snapshot(List<SourceUnit> units, ProjectContext project) {}
-
-  private Snapshot cached;
-
-  private synchronized Snapshot snapshot() {
-    if (cached == null || cached.project().revision != repository.revision()) {
-      var units = List.copyOf(repository.findAll());
-      cached = new Snapshot(units, new ProjectContext(units));
-    }
-    return cached;
-  }
-
   public Workspace workspace() {
-    var active = snapshot();
+    var active = index.snapshot();
     var units = active.units();
     var project = active.project();
     return new Workspace(
@@ -137,7 +123,7 @@ public class ProjectChatImpl implements ProjectChat {
       session.removeAttribute("incidentTopic");
       return guide.answer(question);
     }
-    var active = snapshot();
+    var active = index.snapshot();
     var units = active.units();
     var project = active.project();
     var last = prior != null && prior.revision() == project.revision ? prior : null;
@@ -317,12 +303,11 @@ public class ProjectChatImpl implements ProjectChat {
         try {
           float[] embedding = null;
           try {
-            embedding = model.embed(code);
+            embedding = active.queryVector(model, code);
           } catch (Problem unavailable) {
             warnings.add("Using text and call links only. " + unavailable.getMessage());
           }
-          var ranked =
-              search.find(units.stream().filter(u -> !u.textSource()).toList(), code, embedding);
+          var ranked = search.find(active.declarations(), code, embedding);
           evidence.addAll(project.focus(ranked, names));
         } catch (Problem problem) {
           if (intent.data() == null) throw problem;

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import devintel.config.Target;
 import devintel.repository.SourceRepository;
 import devintel.service.BuildGuide;
+import devintel.service.ProjectIndex;
 import devintel.service.impl.ProjectChatImpl;
 import devintel.util.*;
 import java.lang.reflect.Proxy;
@@ -32,7 +33,7 @@ class BuildGuideTest {
     var target = new Target("localhost", 5432, "assets", "inventory", "reader", "", Set.of());
     var chat =
         new ProjectChatImpl(
-            repository,
+            new ProjectIndex(repository),
             new EvidenceSearch(),
             null,
             null,
