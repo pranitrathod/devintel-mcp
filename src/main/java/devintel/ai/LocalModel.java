@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 @Component
-public class LocalModel {
+public class LocalModel implements LanguageModel, SourceEmbeddings {
   private final ChatClient chat;
   private final String model;
   private final ObjectMapper mapper;
@@ -31,6 +31,7 @@ public class LocalModel {
     this.enabled = enabled;
   }
 
+  @Override
   public String ask(String instructions, String input) {
     try {
       String answer = chat.prompt().system(instructions).user(input).call().content();
@@ -43,9 +44,8 @@ public class LocalModel {
     }
   }
 
-  public record Explanation(String answer, List<Integer> sources) {}
-
   // Constrain the output locally. The application owns citation rendering.
+  @Override
   public Explanation explain(String instructions, String input, int count) {
     var numbers = java.util.stream.IntStream.rangeClosed(1, count).boxed().toList();
     var fields = new LinkedHashMap<String, Object>();
@@ -92,10 +92,12 @@ public class LocalModel {
     }
   }
 
+  @Override
   public float[] embed(String text) {
     return enabled ? embedBatch(List.of(text)).getFirst() : null;
   }
 
+  @Override
   public List<float[]> embedBatch(List<String> texts) {
     if (!enabled || texts.isEmpty()) return List.of();
     try {

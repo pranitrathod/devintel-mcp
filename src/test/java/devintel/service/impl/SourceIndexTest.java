@@ -25,7 +25,8 @@ class SourceIndexTest {
   private int loads;
   private volatile boolean incompleteResponse;
   private HttpServer server;
-  private SourceServiceImpl source;
+  private SourceSearchImpl source;
+  private DeclarationEmbeddings embeddings;
 
   @BeforeEach
   void start() throws Exception {
@@ -69,16 +70,15 @@ class SourceIndexTest {
                       }
                       default -> throw new AssertionError(method);
                     });
+    embeddings = new DeclarationEmbeddings(model);
     source =
-        new SourceServiceImpl(
+        new SourceSearchImpl(
             new ProjectIndex(repository, () -> "test"),
-            null,
-            null,
             repository,
             model,
-            null,
             new EvidenceSearch(),
-            () -> "test");
+            () -> "test",
+            new SourceAnswerService(model));
   }
 
   @AfterEach
@@ -97,7 +97,7 @@ class SourceIndexTest {
   void batchesJavaAndSkipsText() {
     for (int i = 1; i <= 65; i++) addMethod(i);
     TextSources.chunk("index.html", "<title>Menu</title>", rows);
-    assertTrue(source.embedDeclarations(rows));
+    assertTrue(embeddings.embedDeclarations(rows));
     assertEquals(List.of(32, 32, 1), batches);
     assertEquals("[1.0, 0.0]", rows.get(64).embedding);
     assertNull(rows.getLast().embedding);
@@ -106,14 +106,14 @@ class SourceIndexTest {
   @Test
   void noVectorsMeansNoModelLookupAndOneLoadUntilReimport() {
     addMethod(1);
-    assertEquals("OrderDao.lookup", source.search("OrderDao.lookup").getFirst().symbol);
+    assertEquals("OrderDao.lookup", source.search("OrderDao.lookup").getFirst().symbol());
     assertTrue(source.answer("OrderDao.lookup").interpretation().contains("Static matches"));
     assertTrue(batches.isEmpty());
     assertEquals(1, loads);
     rows.clear();
     TextSources.chunk("index.html", "<title>Menu</title>", rows);
     rows.getFirst().id = 2L;
-    assertEquals("index.html", source.search("Menu").getFirst().path);
+    assertEquals("index.html", source.search("Menu").getFirst().path());
     assertEquals(2, loads);
   }
 
@@ -121,7 +121,7 @@ class SourceIndexTest {
   void incompleteSecondBatchDiscardsEarlierVectors() {
     incompleteResponse = true;
     for (int i = 1; i <= 33; i++) addMethod(i);
-    assertFalse(source.embedDeclarations(rows));
+    assertFalse(embeddings.embedDeclarations(rows));
     assertEquals(List.of(32, 1), batches);
     assertTrue(rows.stream().allMatch(unit -> unit.embedding == null));
   }
@@ -129,8 +129,8 @@ class SourceIndexTest {
   @Test
   void serverLostAfterIndexingStillReturnsSource() {
     addMethod(1);
-    assertTrue(source.embedDeclarations(rows));
+    assertTrue(embeddings.embedDeclarations(rows));
     server.stop(0);
-    assertEquals("OrderDao.lookup", source.search("OrderDao.lookup").getFirst().symbol);
+    assertEquals("OrderDao.lookup", source.search("OrderDao.lookup").getFirst().symbol());
   }
 }

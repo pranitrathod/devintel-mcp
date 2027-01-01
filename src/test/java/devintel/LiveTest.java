@@ -5,28 +5,40 @@ import static org.junit.jupiter.api.Assertions.*;
 import devintel.config.Target;
 import devintel.dao.AssetDao;
 import devintel.dao.impl.PostgresDao;
+import devintel.entity.Account;
 import devintel.exception.Problem;
+import devintel.repository.AccountRepository;
 import devintel.service.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @org.springframework.security.test.context.support.WithMockUser(username = "live-test")
 @EnabledIfSystemProperty(named = "live", matches = "true")
 class LiveTest {
   @Autowired SourceService source;
+  @Autowired SourceSearch search;
+  @Autowired AccountRepository accounts;
   @Autowired SqlService sql;
   @Autowired AssetDao dao;
   @Autowired Target target;
 
+  // Roll back fixture accounts and imported sources after each test.
+  private void createWorkspace() {
+    accounts.saveAndFlush(new Account("live-test", "disabled"));
+  }
+
   @Test
+  @Transactional
   void trace() {
+    createWorkspace();
     source.index("src/test/java/devintel/example");
-    var answer = source.answer("Trace getOrder to SQL");
-    assertTrue(answer.evidence().stream().anyMatch(u -> u.symbol.equals("OrderDao.lookup")));
+    var answer = search.answer("Trace getOrder to SQL");
+    assertTrue(answer.evidence().stream().anyMatch(u -> u.symbol().equals("OrderDao.lookup")));
     assertTrue(answer.interpretation().contains("["));
   }
 
@@ -112,23 +124,20 @@ class LiveTest {
   @Autowired ProjectChat chat;
 
   @Test
+  @Transactional
   void projectConversation() {
+    createWorkspace();
     source.index("src/test/java/devintel/example");
-    var session = new org.springframework.mock.web.MockHttpSession();
+    var session = new ChatSession(chat);
     var answer =
-        chat.ask(
-            "Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245", session);
+        session.ask("Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245");
     assertTrue(answer.warnings().isEmpty(), answer.warnings().toString());
-    assertTrue(answer.evidence().stream().anyMatch(u -> u.symbol.equals("OrderDao.lookup")));
+    assertTrue(answer.evidence().stream().anyMatch(u -> u.symbol().equals("OrderDao.lookup")));
     assertEquals("node-245", answer.data().rows().getFirst().get("asset_name"));
     assertTrue(answer.answer().contains("Source evidence"));
-    assertEquals(100, chat.ask("Give me data of this table", session).data().count());
-    assertThrows(
-        Problem.class,
-        () ->
-            chat.ask(
-                "Give me data of this table", new org.springframework.mock.web.MockHttpSession()));
+    assertEquals(100, session.ask("Give me data of this table").data().count());
+    assertThrows(Problem.class, () -> new ChatSession(chat).ask("Give me data of this table"));
     source.index("src/test/java/devintel/example");
-    assertThrows(Problem.class, () -> chat.ask("Give me data of this table", session));
+    assertThrows(Problem.class, () -> session.ask("Give me data of this table"));
   }
 }

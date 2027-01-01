@@ -36,11 +36,43 @@ final class SqlQuestionParser {
   private static final Pattern DUPLICATES =
       Pattern.compile("(?i)^find duplicate (\\w+) in (\\w+)[.]?$");
 
+  private static final String NAME = "[a-z_][a-z0-9_]*";
+  private static final String FIELD = "(?:" + NAME + "\\.)?" + NAME;
+  private static final Pattern JOIN_BY_ID =
+      Pattern.compile(
+          "(?i)^join (?<tables>"
+              + NAME
+              + " with "
+              + NAME
+              + "(?: and "
+              + NAME
+              + ")*)"
+              + " (?:for|where) (?<column>"
+              + FIELD
+              + ") (?:is |= ?)?(?<id>[0-9]+)"
+              + "(?:\\. show (?<fields>"
+              + FIELD
+              + "(?:(?: and |, ?)"
+              + FIELD
+              + ")*))?\\.?$");
+
   static Optional<QueryPlan> parse(String question, Catalog catalog) {
     String request = expandIdLookup(question.strip(), catalog);
     var read = parseTableRead(request, catalog);
     if (read.isPresent()) return read;
-    return parseGrouping(question.strip());
+    if (request.regionMatches(true, 0, "join ", 0, 5)) return parseJoin(request);
+    return parseGrouping(request);
+  }
+
+  // Only parse explicit names. SqlCompiler still has to prove every relationship from metadata.
+  private static Optional<QueryPlan> parseJoin(String request) {
+    var match = JOIN_BY_ID.matcher(request);
+    if (!match.matches()) return Optional.empty();
+    var tables = List.of(match.group("tables").split("(?i) with | and "));
+    String fields = match.group("fields");
+    List<String> columns = fields == null ? List.of() : List.of(fields.split("(?i) and |, ?"));
+    var filter = new QueryPlan.Filter(match.group("column"), "=", match.group("id"));
+    return Optional.of(QueryPlan.join(tables, columns, filter));
   }
 
   // "Show asset 42" requires exactly one table with asset_id as its only primary key.

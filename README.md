@@ -35,6 +35,7 @@ The two databases have separate jobs. DevIntel saves imported code in one and re
 | Java 21 and Spring Boot | Run the application and handle requests |
 | PostgreSQL, Spring Data JPA and JDBC | Store imported code and read database records |
 | Spring AI, Ollama and Qwen 2.5 Coder | Run the AI model locally to explain code and help plan queries |
+| Flyway | Apply versioned changes to the workspace database at startup |
 | Maven | Build and test the application |
 
 ## How DevIntel was built
@@ -58,7 +59,12 @@ cd DevIntel
 ollama pull qwen2.5-coder:3b
 ```
 
-If you already have DevIntel, open PowerShell in the project folder and run `git pull --ff-only` on this branch. You can skip the model download if it is already installed.
+For an existing clone, read [the upgrade notes](#operate-an-existing-installation) before rebuilding. On the accounts branch, run `git pull --ff-only origin feature/devintel-accounts`. If you originally cloned another single branch, use the following commands once from a clean working tree.
+
+```powershell
+git fetch origin feature/devintel-accounts
+git switch -c feature/devintel-accounts FETCH_HEAD
+```
 
 ### 3. Create the local databases once
 
@@ -114,6 +120,49 @@ Configure one to three comma-separated `Name=URL` entries on localhost or 127.0.
 
 Run functional and load tests separately in an authorized test environment with synthetic data. A health check cannot establish throughput or validate business operations.
 
+## Follow a request through the Java code
+
+### Import a project
+
+Open [SourceServiceImpl.importSources](src/main/java/devintel/service/impl/SourceServiceImpl.java) first. Folder, GitHub and ZIP imports all reach this method.
+
+1. [ProjectReader](src/main/java/devintel/util/ProjectReader.java) reads eligible files without running them. [SourceParser.parse](src/main/java/devintel/service/impl/SourceParser.java) extracts Java declarations and keeps other files as searchable text.
+2. [DeclarationEmbeddings](src/main/java/devintel/service/impl/DeclarationEmbeddings.java) optionally encodes Java declarations. If a batch fails, the import discards partial vectors so every file remains equally searchable by text.
+3. [SourceIndexWriter.replace](src/main/java/devintel/service/impl/SourceIndexWriter.java) locks the signed-in account, deletes that account’s previous index and saves the replacement in one transaction. A failed insert rolls back the deletion. Parsing and model calls finish before the lock is acquired.
+
+### Ask about code and data together
+
+Import the bundled order example. With the sample database loaded, ask **“Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”**. You should see the Java source reference and a row for `node-245`.
+
+| Step | Open this method | What to look for |
+| --- | --- | --- |
+| 1 | [ChatController.ask](src/main/java/devintel/controller/ChatController.java) | Receives `POST /api/chat`. Spring validates the question before the controller forwards it. |
+| 2 | [ChatSession.ask](src/main/java/devintel/service/ChatSession.java) | Takes the previous topic and keeps one question in flight per browser session. |
+| 3 | [ProjectChatImpl.ask](src/main/java/devintel/service/impl/ProjectChatImpl.java) | Chooses the handler. A project follow-up must match the current import revision. |
+| 4 | [ProjectQuestions.answer](src/main/java/devintel/service/impl/ProjectQuestions.java) | Splits the request into a source question and a record lookup. A `Code:` prefix keeps the entire request in source search. |
+| 5 | [CodeQuestions.answer](src/main/java/devintel/service/impl/CodeQuestions.java) | Locates `OrderDao.lookup` and attaches excerpts from the signed-in user’s project. |
+| 6 | [RecordLookup.find](src/main/java/devintel/service/impl/RecordLookup.java) | Resolves references such as “this table” and checks which tables are available in the configured database. |
+| 7 | [SqlServiceImpl.runReadRequest](src/main/java/devintel/service/impl/SqlServiceImpl.java) | Verifies names and requested operations. Simple lookups use a parser. For other questions, the model can suggest a plan. A preview ends here. |
+| 8 | [SqlCompiler.compile](src/main/java/devintel/validation/SqlCompiler.java) and [PostgresDao.execute](src/main/java/devintel/dao/impl/PostgresDao.java) | Build parameterized SQL and bind `100245` as a value. The reader checks database privileges, enforces a five-second statement timeout and returns up to 100 rows. |
+
+[ProjectQuestions.readRecords](src/main/java/devintel/service/impl/ProjectQuestions.java) combines the two results. Source citations explain the code. Only the database supplies row values. If the lookup fails after the source is found, the reply retains the evidence, includes a warning and clears the follow-up topic.
+
+Try **“Give me data of this table”** immediately after a successful lookup. Then choose **New question** and repeat it. DevIntel should ask for a table name. [LiveTest.projectConversation](src/test/java/devintel/LiveTest.java) checks this behavior across sessions and after a fresh import.
+
+### Operate an existing installation
+
+- Before the first upgrade, stop DevIntel and back up the `devintel` database containing accounts and imported code. Keep the backup outside `SOURCE_ROOT`. Do not rerun `db/setup.sql`.
+- Confirm `spring.datasource.url` points to the workspace database. Flyway records the previous schema at version 0 and applies [the first migration](src/main/resources/db/migration/V1__workspace_accounts_and_source.sql). On a new database it creates the schema directly. Hibernate then validates the mappings. The reader database stays separate.
+- During an import, two writes to the same account run one at a time. The last committed replacement becomes active. In chat, HTTP 409 means another operation is in progress. For an unexpected server failure, match the reference in the response with `reference=` in the application log.
+- Keep this configuration on a trusted machine. The source folder, business database permissions and monitors are shared between accounts. Before offering access to unrelated users, isolate those resources, put login behind HTTPS with rate limiting and test backup restoration and capacity in the deployment environment.
+
 ## Verification
 
-Run `mvn test` with JDK 21. The default tests use an in-memory account database and local HTTP fixtures. The opt-in interview tests use a separate running instance with seeded assets. Set `INTERVIEW_USERNAME` and `INTERVIEW_PASSWORD` for a test account and import the HelpDesk fixture under that account before running the full interview suite.
+Run `mvn clean package` with JDK 21. The default suite uses an in-memory database and local HTTP fixtures. It covers login, account isolation, concurrent imports, rollback, citation checks and SQL validation.
+
+For the optional integration suites, use a disposable workspace database and the seeded assets database. Set `DEVINTEL_PASSWORD` and `TARGET_PASSWORD` in the test process. The HTTP suites also require a running DevIntel instance with the sample incidents, a test account and `INTERVIEW_USERNAME` and `INTERVIEW_PASSWORD` in the test process. Import the Java sources from [the tested HelpDesk revision](https://github.com/pranitrathod/HelpDesk/tree/653734f22eecc4983268fb99f760b7e6b2a9e4d3/helpdesk-platform/src/main/java) under that account.
+
+```powershell
+mvn "-Dlive=true" "-Dtest=LiveTest" test
+mvn "-Dinterview=true" "-DinterviewPort=8080" "-Dtest=ChatHttpTest,InterviewTest" test
+```

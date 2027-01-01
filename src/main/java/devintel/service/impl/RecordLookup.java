@@ -1,7 +1,7 @@
 package devintel.service.impl;
 
 import devintel.config.Target;
-import devintel.dao.AssetDao;
+import devintel.domain.ConversationTopic.Project;
 import devintel.dto.response.Catalog;
 import devintel.dto.response.QueryResult;
 import devintel.exception.Problem;
@@ -18,12 +18,10 @@ public final class RecordLookup {
       Pattern.compile(
           "(?i)\\b(?:(?:this|that|the same) tables?|these tables|those tables|it|them)\\b");
 
-  private final AssetDao reader;
   private final SqlService sql;
   private final Target target;
 
-  RecordLookup(AssetDao reader, SqlService sql, Target target) {
-    this.reader = reader;
+  RecordLookup(SqlService sql, Target target) {
     this.sql = sql;
     this.target = target;
   }
@@ -34,7 +32,7 @@ public final class RecordLookup {
 
   record Lookup(QueryResult result, Catalog catalog, List<String> tables) {}
 
-  Lookup find(String request, List<String> names, ConversationTopic last, ProjectContext project) {
+  Lookup find(String request, List<String> names, Project last, ProjectContext project) {
     if (refersToPreviousTable(request)) {
       var candidates = names.isEmpty() && last != null ? last.tables() : names;
       if (candidates.size() != 1)
@@ -42,7 +40,7 @@ public final class RecordLookup {
             "Which table do you mean? Specify one table name. " + String.join(", ", candidates));
       request = REFERENCE.matcher(request).replaceAll(candidates.getFirst());
     }
-    var catalog = reader.discover();
+    var catalog = sql.catalog();
     var explicit = project.mentioned(request, catalog.tables().keySet());
     verifyAvailableTables(project.mentioned(request, project.tables()), explicit);
     if (request.matches("(?i).*\\b(his|her|their|its|belonging to this|for this)\\b.*")) {
@@ -66,7 +64,7 @@ public final class RecordLookup {
   }
 
   private String relatedRecords(
-      String request, ConversationTopic last, List<String> explicit, Catalog catalog) {
+      String request, Project last, List<String> explicit, Catalog catalog) {
     if (last == null || last.key() == null || explicit.size() != 1)
       throw new Problem("Specify the related table and the ID to look up.");
     var child = explicit.getFirst();

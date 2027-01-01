@@ -8,8 +8,10 @@ import devintel.util.ProjectContext;
 import devintel.util.SourceFlow;
 import devintel.util.TextSources;
 import java.util.List;
+import org.springframework.stereotype.Component;
 
 /** Answer from text excerpts even when the model is unavailable. */
+@Component
 final class DocumentQuestions {
   private final SourceExplainer explainer;
 
@@ -32,7 +34,7 @@ final class DocumentQuestions {
           summary += "\nNo verified summary available. Open a file to inspect its contents.";
         }
       }
-      return new ChatReply(summary, overview.evidence(), null, "", List.of(), List.of());
+      return ChatReply.cited(summary, overview.evidence(), List.of());
     }
     var excerpts = docs.find(question);
     return explainFile(question, excerpts, docs);
@@ -44,17 +46,13 @@ final class DocumentQuestions {
     if (question.matches(
         "(?is).*\\b(list|show|which|what"
             + " (?:is|are)|where)\\b.*\\b(stylesheets?|links?|scripts?|images?|headings?|forms?|buttons?|pages?|title|css)\\b.*"))
-      return new ChatReply(fallback, excerpts, null, "", List.of(), List.of());
+      return ChatReply.cited(fallback, excerpts, List.of());
     try {
-      return new ChatReply(
-          explainer.explain(question, excerpts, false), excerpts, null, "", List.of(), List.of());
+      return ChatReply.cited(explainer.explain(question, excerpts, false), excerpts, List.of());
     } catch (Problem unavailable) {
-      return new ChatReply(
+      return ChatReply.cited(
           fallback,
           excerpts,
-          null,
-          "",
-          List.of(),
           unavailable.status.is5xxServerError() ? List.of(unavailable.getMessage()) : List.of());
     }
   }

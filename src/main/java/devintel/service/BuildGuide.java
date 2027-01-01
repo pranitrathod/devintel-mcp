@@ -21,6 +21,7 @@ public class BuildGuide {
           "DevIntel",
           "controller/ChatController",
           "service/impl/SourceServiceImpl",
+          "service/impl/SourceIndexWriter",
           "service/impl/ProjectChatImpl",
           "service/impl/SqlServiceImpl",
           "util/EvidenceSearch",
@@ -122,13 +123,13 @@ public class BuildGuide {
       response.add(
           "DevIntel uses PostgreSQL. JPA stores the source index. JDBC reads the connected"
               + " database.",
-          "SourceServiceImpl.index",
+          "SourceIndexWriter.replace",
           "PostgresDao.read");
       if (q.matches(".*\\b(which|what) database\\b.*") && !q.contains("how"))
         return response.reply();
       response.add(
           "The SQL service checks plans against the schema. Unverified queries stay in preview.",
-          "SqlServiceImpl.query");
+          "SqlServiceImpl.runReadRequest");
       response.add(
           "The reader checks privileges, binds parameters and runs a read-only transaction with a"
               + " five-second timeout and a limit of 100 rows.",
@@ -187,13 +188,13 @@ public class BuildGuide {
               + model
               + " through Spring AI and local Ollama.",
           "JavaAnalyzer.parse",
-          "SourceServiceImpl.index",
+          "SourceServiceImpl.importSources",
           "EvidenceSearch.find",
           "LocalModel.ask");
       response.add(
           "For records, it validates a query plan and reads PostgreSQL through JDBC. The model"
               + " never supplies the returned rows.",
-          "SqlServiceImpl.query",
+          "SqlServiceImpl.runReadRequest",
           "PostgresDao.execute");
     }
     return response.reply();
@@ -247,8 +248,8 @@ public class BuildGuide {
           "For an imported project, the JDK compiler API parses Java files without running them."
               + " Spring Data JPA replaces the active source index in a transaction.",
           "JavaAnalyzer.parse",
-          "SourceServiceImpl.index",
-          "SourceRepository");
+          "SourceServiceImpl.importSources",
+          "SourceIndexWriter.replace");
     }
 
     void ai(String model) {
@@ -281,7 +282,7 @@ public class BuildGuide {
         text.append(
             "I can't verify that from this build. Ask about DevIntel’s architecture, source"
                 + " indexing, model, SQL safeguards or incident monitoring.");
-      return new ChatReply(text.toString(), List.copyOf(refs), null, "", List.of(), List.of());
+      return ChatReply.cited(text.toString(), refs, List.of());
     }
   }
 }

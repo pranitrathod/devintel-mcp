@@ -37,6 +37,24 @@ public record QueryPlan(
         null);
   }
 
+  public static QueryPlan join(List<String> tables, List<String> columns, Filter filter) {
+    return new QueryPlan(
+        tables,
+        columns,
+        List.of(filter),
+        "INNER",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
+  }
+
   public static QueryPlan countBy(String table, String column, Integer threshold) {
     return new QueryPlan(
         List.of(table),

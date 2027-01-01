@@ -1,8 +1,13 @@
 package devintel.exception;
 
+import java.util.UUID;
 import org.slf4j.*;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,6 +33,24 @@ public class Errors {
         HttpStatus.PAYLOAD_TOO_LARGE, "Upload a ZIP no larger than 50 MB.");
   }
 
+  @ExceptionHandler(PessimisticLockingFailureException.class)
+  ProblemDetail busy() {
+    return ProblemDetail.forStatusAndDetail(
+        HttpStatus.CONFLICT, "Another operation is updating this workspace. Retry in a moment.");
+  }
+
+  @ExceptionHandler({
+    DataAccessResourceFailureException.class,
+    CannotCreateTransactionException.class,
+    TransactionTimedOutException.class
+  })
+  ProblemDetail unavailable(Exception error) {
+    return serverFailure(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        error,
+        "The workspace database is unavailable or timed out. Please retry.");
+  }
+
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception e) {
     if (e instanceof org.springframework.web.ErrorResponse error
@@ -41,9 +64,26 @@ public class Errors {
           };
       return ProblemDetail.forStatusAndDetail(error.getStatusCode(), detail);
     }
-    log.atError().addKeyValue("type", e.getClass().getSimpleName()).log("Request failed");
-    return ProblemDetail.forStatusAndDetail(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        "Internal processing failed. Check application logs and index database connectivity.");
+    return serverFailure(
+        HttpStatus.INTERNAL_SERVER_ERROR, e, "DevIntel could not complete this request.");
+  }
+
+  private ProblemDetail serverFailure(HttpStatus status, Exception error, String message) {
+    String reference = UUID.randomUUID().toString();
+    // Exception messages can contain source code, SQL parameters or account details.
+    var origin =
+        java.util.Arrays.stream(error.getStackTrace())
+            .filter(frame -> frame.getClassName().startsWith("devintel."))
+            .findFirst()
+            .map(StackTraceElement::toString)
+            .orElse("framework");
+    log.error(
+        "Request failed reference={} type={} origin={}",
+        reference,
+        error.getClass().getSimpleName(),
+        origin);
+    var problem = ProblemDetail.forStatusAndDetail(status, message + " Reference " + reference);
+    problem.setProperty("reference", reference);
+    return problem;
   }
 }

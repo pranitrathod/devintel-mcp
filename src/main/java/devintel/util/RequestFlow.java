@@ -76,6 +76,7 @@ public final class RequestFlow {
     for (var endpoint : endpoints) {
       var parts = endpoint.symbol.split("[.]", 2);
       var domain = terms(parts[0]);
+      boolean matchesWholeDomain = keywords.containsAll(domain);
       domain.retainAll(keywords);
       var action = terms(parts[1]);
       action.removeAll(domain);
@@ -84,7 +85,11 @@ public final class RequestFlow {
       if (Pattern.compile("(?i)\\b" + Pattern.quote(endpoint.symbol) + "\\b").matcher(q).find())
         score = 100;
       else if (!explicit && !domain.isEmpty() && !action.isEmpty())
-        score = 10 * (domain.size() + action.size()) - terms(parts[1]).size();
+        // "Order creation" fits OrderController more closely than BulkOrderController.
+        score =
+            10 * (domain.size() + action.size())
+                - terms(parts[1]).size()
+                + (matchesWholeDomain ? 1 : 0);
       else if (general && suggested == endpoint) score = 1;
       if (score > best) {
         entry = endpoint;

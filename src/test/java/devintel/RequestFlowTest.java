@@ -47,6 +47,26 @@ class RequestFlowTest {
   }
 
   @Test
+  void prefersTheControllerWhoseWholeNameMatchesTheRequest() {
+    var additional =
+        """
+        @RestController class SupportOrderController {
+          @PostMapping void create(){ }
+        }
+        """;
+    var project = new ProjectContext(analyzer.parse(Map.of("Shop.java", SOURCE + additional)));
+    assertEquals(
+        "OrderController.create", project.flow("Explain order creation").getFirst().symbol);
+    assertEquals(
+        "SupportOrderController.create",
+        project.flow("Explain support order creation").getFirst().symbol);
+
+    var twoSpecialists = additional + additional.replace("SupportOrder", "BulkOrder");
+    var ambiguous = new ProjectContext(analyzer.parse(Map.of("Orders.java", twoSpecialists)));
+    assertTrue(ambiguous.flow("Explain order creation").isEmpty());
+  }
+
+  @Test
   void doesNotPickBetweenTwoImplementations() {
     var project =
         new ProjectContext(

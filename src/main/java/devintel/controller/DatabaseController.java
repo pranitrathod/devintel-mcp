@@ -1,6 +1,5 @@
 package devintel.controller;
 
-import devintel.dao.AssetDao;
 import devintel.dto.request.Question;
 import devintel.dto.response.*;
 import devintel.service.SqlService;
@@ -11,16 +10,14 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 public class DatabaseController {
   private final SqlService service;
-  private final AssetDao dao;
 
-  public DatabaseController(SqlService service, AssetDao dao) {
+  public DatabaseController(SqlService service) {
     this.service = service;
-    this.dao = dao;
   }
 
   @GetMapping("/schema")
   public Catalog schema() {
-    return dao.discover();
+    return service.catalog();
   }
 
   @PostMapping("/query")

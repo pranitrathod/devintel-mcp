@@ -20,25 +20,35 @@ public record ChatIntent(String code, String data) {
               + " )*(?:explain|how|which|where|what|why|show|give|get|list|fetch|return|display|find|count|retrieve|pull)\\b)");
 
   public static ChatIntent parse(String text) {
-    String code = null, data = null;
+    String code = null;
+    String data = null;
     for (String part : SPLIT.split(text)) {
       String clause = part.strip();
       if (clause.isEmpty()) continue;
-      if (!isOverview(clause)
-          && (clause.matches("(?is)^explain\\s+(select|with)\\b.*")
-              || READ.matcher(clause).find()
-                  && !CODE.matcher(clause).find()
-                  && !clause.matches(
-                      "(?i).*\\b(list|show|give|get) (me )?(all |the )?(database )?tables[?."
-                          + " ]*"))) {
-        if (data != null) {
-          if (clause.matches("(?i)^show [a-z_., ]+$")) data += ". " + clause;
-          else throw new Problem("Ask for one result set at a time or specify a join.");
-        } else data = clause;
-      } else code = code == null ? clause : code + " " + clause;
+      if (requestsRecords(clause)) {
+        data = appendRecordRequest(data, clause);
+      } else {
+        code = code == null ? clause : code + " " + clause;
+      }
     }
     if (data == null && code == null) throw new Problem("Enter a question.");
     return new ChatIntent(code, data);
+  }
+
+  private static boolean requestsRecords(String clause) {
+    if (isOverview(clause)) return false;
+    if (clause.matches("(?is)^explain\\s+(select|with)\\b.*")) return true;
+    if (!READ.matcher(clause).find() || CODE.matcher(clause).find()) return false;
+    // Listing tables describes the imported project and needs no connection to the target.
+    return !clause.matches(
+        "(?i).*\\b(list|show|give|get) (me )?(all |the )?(database )?tables[?. ]*");
+  }
+
+  private static String appendRecordRequest(String previous, String clause) {
+    if (previous == null) return clause;
+    // A trailing "Show name and orders.id" selects columns of the same result.
+    if (clause.matches("(?i)^show [a-z_., ]+$")) return previous + ". " + clause;
+    throw new Problem("Ask for one result set at a time or specify a join.");
   }
 
   private static final String PROJECT =
