@@ -32,8 +32,8 @@ public class HealthEndpoints {
         throw new IllegalArgumentException("Use a unique service name and URL for each check");
       targets.put(pair[0], uri);
     }
-    if (targets.size() != 3)
-      throw new IllegalArgumentException("Configure exactly three named services");
+    if (targets.size() > 3)
+      throw new IllegalArgumentException("Configure up to three named services");
   }
 
   public boolean configured() {

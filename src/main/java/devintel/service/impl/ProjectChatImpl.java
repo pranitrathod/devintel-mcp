@@ -2,7 +2,6 @@ package devintel.service.impl;
 
 import devintel.ai.LocalModel;
 import devintel.config.Target;
-import devintel.dao.AssetDao;
 import devintel.dto.response.*;
 import devintel.entity.SourceUnit;
 import devintel.exception.Problem;
@@ -11,47 +10,39 @@ import devintel.util.*;
 import jakarta.servlet.http.HttpSession;
 import java.util.*;
 import java.util.regex.Pattern;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ProjectChatImpl implements ProjectChat {
   private static final String KEY = "projectChat";
-  private static final Pattern REFERENCE =
-      Pattern.compile(
-          "(?i)\\b(?:(?:this|that|the same) tables?|these tables|those tables|it|them)\\b");
   private final ProjectIndex index;
   private final EvidenceSearch search;
   private final LocalModel model;
   private final SourceExplainer explainer;
-  private final AssetDao reader;
-  private final SqlService sql;
+  private final RecordLookup records;
+  private final DocumentQuestions documents;
   private final Target target;
   private final IncidentMonitor monitor;
   private final WeatherService weather;
   private final BuildGuide guide;
-  private final String displayName;
+  private final CurrentUser currentUser;
   private static final Pattern PROFILE_QUESTION =
       Pattern.compile(
           "(?iu)^(?:general:\\s*)?(?:(?:hey|hi|hello)[, ]+)?(?:what(?: is|['’]?s) my (?:full |first"
               + " |display )?name|who am i|(?:do you know|do you remember|tell me|can you tell"
               + " me|can you remember|remember) my name|what do you call me)[?.! ]*$");
 
-  private record Topic(
-      long revision, String question, List<String> tables, String key, String value) {}
-
   public ProjectChatImpl(
       ProjectIndex index,
       EvidenceSearch search,
       LocalModel model,
-      AssetDao reader,
-      SqlService sql,
+      RecordLookup records,
       Target target,
       IncidentMonitor monitor,
       WeatherService weather,
       BuildGuide guide,
-      @Value("${devintel.display-name:}") String displayName) {
-    this.displayName = displayName.strip();
+      CurrentUser currentUser) {
+    this.currentUser = currentUser;
     this.guide = guide;
     this.monitor = monitor;
     this.weather = weather;
@@ -59,11 +50,12 @@ public class ProjectChatImpl implements ProjectChat {
     this.search = search;
     this.model = model;
     this.explainer = new SourceExplainer(model);
-    this.reader = reader;
-    this.sql = sql;
+    this.records = records;
+    this.documents = new DocumentQuestions(explainer);
     this.target = target;
   }
 
+  @Override
   public Workspace workspace() {
     var active = index.snapshot();
     var units = active.units();
@@ -74,7 +66,7 @@ public class ProjectChatImpl implements ProjectChat {
         project.tables(),
         project.revision,
         target.tables.contains("rm_asset_master"),
-        displayName,
+        currentUser.username(),
         units.stream()
             .filter(
                 u ->
@@ -93,12 +85,19 @@ public class ProjectChatImpl implements ProjectChat {
             .toList());
   }
 
+  @Override
+  public void clear(HttpSession session) {
+    session.removeAttribute(KEY);
+    session.removeAttribute("incidentTopic");
+    session.removeAttribute("buildTopic");
+  }
+
+  @Override
   public ChatReply ask(String question, HttpSession session) {
-    var prior = (Topic) session.getAttribute(KEY);
+    var prior = (ConversationTopic) session.getAttribute(KEY);
     // Only a successful project turn can establish context for the next lookup.
     session.removeAttribute(KEY);
     question = validateQuestion(question);
-    // A local profile is a display preference, not proof of identity.
     String normalized = question.replaceAll("(?U)\\s+", " ");
     if (PROFILE_QUESTION.matcher(normalized).matches()) {
       session.removeAttribute("incidentTopic");
@@ -147,9 +146,7 @@ public class ProjectChatImpl implements ProjectChat {
   }
 
   private ChatReply profileAnswer(String normalized) {
-    if (displayName.isBlank())
-      return plain(
-          "I don't know your name yet. Set DEVINTEL_DISPLAY_NAME before starting DevIntel.");
+    String displayName = currentUser.username();
     if (normalized.matches("(?i).*\\bfull name.*") && !displayName.contains(" "))
       return plain("I only have your display name, " + displayName + ".");
     return plain("Your name is " + displayName + ".");
@@ -188,7 +185,7 @@ public class ProjectChatImpl implements ProjectChat {
   }
 
   private ChatReply answerProjectQuestion(
-      String question, HttpSession session, ProjectIndex.Snapshot active, Topic last) {
+      String question, HttpSession session, ProjectIndex.Snapshot active, ConversationTopic last) {
     var units = active.units();
     var project = active.project();
     boolean documentQuestion = project.documents.relevant(question);
@@ -203,8 +200,9 @@ public class ProjectChatImpl implements ProjectChat {
               .limit(10)
               .toList();
       if (excerpts.isEmpty()) throw new Problem("This file isn't in the active project.");
-      session.setAttribute(KEY, new Topic(project.revision, question, List.of(), null, null));
-      return explainFile(question, excerpts, project.documents);
+      session.setAttribute(
+          KEY, new ConversationTopic(project.revision, question, List.of(), null, null));
+      return documents.explainFile(question, excerpts, project.documents);
     }
     var intent =
         sourceOnly
@@ -220,8 +218,9 @@ public class ProjectChatImpl implements ProjectChat {
         && (documentQuestion
             || (!project.hasJava()
                 && !question.matches("(?is).*\\b(apis?|endpoints?|tables?)\\b.*")))) {
-      var result = documentAnswer(question, project);
-      session.setAttribute(KEY, new Topic(project.revision, question, List.of(), null, null));
+      var result = documents.answer(question, project);
+      session.setAttribute(
+          KEY, new ConversationTopic(project.revision, question, List.of(), null, null));
       return result;
     }
     return new ProjectAnswer(question, intent, active, last).build(session);
@@ -233,7 +232,7 @@ public class ProjectChatImpl implements ProjectChat {
     private final ChatIntent intent;
     private final ProjectIndex.Snapshot active;
     private final ProjectContext project;
-    private final Topic last;
+    private final ConversationTopic last;
 
     private final List<String> warnings = new ArrayList<>();
     private final Set<SourceUnit> evidence = new LinkedHashSet<>();
@@ -241,13 +240,14 @@ public class ProjectChatImpl implements ProjectChat {
     private String codeQuestion;
     private String answer = "";
     private QueryResult data;
-    private RequestedId id;
+    private RecordLookup.RequestedId id;
     private List<SourceUnit> path = List.of();
     private boolean walkthrough;
     private boolean explainSource;
     private boolean includeAllTables;
 
-    ProjectAnswer(String question, ChatIntent intent, ProjectIndex.Snapshot active, Topic last) {
+    ProjectAnswer(
+        String question, ChatIntent intent, ProjectIndex.Snapshot active, ConversationTopic last) {
       this.question = question;
       this.intent = intent;
       this.active = active;
@@ -281,7 +281,7 @@ public class ProjectChatImpl implements ProjectChat {
     private void usePreviousTopic() {
       if (!intent.overview()
           && last != null
-          && (REFERENCE.matcher(codeQuestion).find()
+          && (RecordLookup.refersToPreviousTable(codeQuestion)
               || codeQuestion.matches(
                   "(?i).*(this|that|these|those|its|their)"
                       + " (api|method|class|service|records?|rows?|data|values?).*"))) {
@@ -345,10 +345,10 @@ public class ProjectChatImpl implements ProjectChat {
 
     private void collectRecords() {
       try {
-        var lookup = lookupRecords(intent.data(), tableNames, last, project);
+        var lookup = records.find(intent.data(), tableNames, last, project);
         data = lookup.result();
         tableNames = lookup.tables();
-        id = requestedId(question, lookup);
+        id = records.requestedId(question, lookup);
         var mappings = project.references(tableNames);
         evidence.addAll(mappings);
         if (mappings.isEmpty() && codeQuestion != null)
@@ -370,7 +370,8 @@ public class ProjectChatImpl implements ProjectChat {
       String key = id == null ? null : id.column();
       String value = id == null ? null : id.value();
       session.setAttribute(
-          KEY, new Topic(project.revision, question, List.copyOf(tableNames), key, value));
+          KEY,
+          new ConversationTopic(project.revision, question, List.copyOf(tableNames), key, value));
     }
   }
 
@@ -449,79 +450,6 @@ public class ProjectChatImpl implements ProjectChat {
     return active.project().focus(ranked, names);
   }
 
-  private record Lookup(QueryResult result, Catalog catalog, List<String> tables) {}
-
-  private Lookup lookupRecords(
-      String request, List<String> names, Topic last, ProjectContext project) {
-    if (REFERENCE.matcher(request).find()) {
-      var candidates = names.isEmpty() && last != null ? last.tables() : names;
-      if (candidates.size() != 1)
-        throw new Problem(
-            "Which table do you mean? Specify one table name. " + String.join(", ", candidates));
-      request = REFERENCE.matcher(request).replaceAll(candidates.getFirst());
-    }
-    var catalog = reader.discover();
-    var explicit = project.mentioned(request, catalog.tables().keySet());
-    verifyAvailableTables(project.mentioned(request, project.tables()), explicit);
-    if (request.matches("(?i).*\\b(his|her|their|its|belonging to this|for this)\\b.*")) {
-      request = relatedRecords(request, last, explicit, catalog);
-    }
-    var data = sql.query(request, catalog);
-    return new Lookup(data, catalog, project.mentioned(data.sql(), catalog.tables().keySet()));
-  }
-
-  private void verifyAvailableTables(List<String> sourceTables, List<String> explicit) {
-    for (String name : sourceTables)
-      if (explicit.stream().noneMatch(name::equalsIgnoreCase))
-        throw new Problem(
-            "Source references "
-                + name
-                + " but it is unavailable in "
-                + target.database
-                + "."
-                + target.schema
-                + ". Check the configured database and allowlist.");
-  }
-
-  private String relatedRecords(
-      String request, Topic last, List<String> explicit, Catalog catalog) {
-    if (last == null || last.key() == null || explicit.size() != 1)
-      throw new Problem("Specify the related table and the ID to look up.");
-    var child = explicit.getFirst();
-    var links =
-        catalog.links().stream()
-            .filter(
-                f ->
-                    f.parent().equals(last.tables().getFirst())
-                        && f.referenced().equals(last.key())
-                        && f.child().equals(child))
-            .toList();
-    if (links.size() != 1
-        || !request.matches(
-            "(?i)(?:show|get|list|fetch)(?: me)? (?:his|her|their|its) "
-                + Pattern.quote(child)
-                + "[.?]?"))
-      throw new Problem("Specify the exact relationship and filter for this follow-up.");
-    return "Show " + child + " where " + links.getFirst().column() + " = " + last.value();
-  }
-
-  private record RequestedId(String column, String value) {}
-
-  // Only remember a numeric primary key explicitly supplied by the user.
-  private RequestedId requestedId(String question, Lookup lookup) {
-    var result = lookup.result();
-    if (result.preview() || lookup.tables().size() != 1 || result.parameters().size() != 1)
-      return null;
-    var table = lookup.catalog().tables().get(lookup.tables().getFirst());
-    if (table.primaryKey().size() != 1) return null;
-    String column = table.primaryKey().getFirst();
-    if (!result.sql().contains("." + quote(column) + " = :p0")) return null;
-    String value = String.valueOf(result.parameters().get("p0"));
-    if (!value.matches("[0-9]+")
-        || !Pattern.compile("\\b" + value + "\\b").matcher(question).find()) return null;
-    return new RequestedId(column, value);
-  }
-
   private String closestMatch(SourceUnit first) {
     return "Closest source match · "
         + first.symbol
@@ -533,53 +461,7 @@ public class ProjectChatImpl implements ProjectChat {
         + first.lastLine;
   }
 
-  private ChatReply documentAnswer(String question, ProjectContext project) {
-    var docs = project.documents;
-    if (new ChatIntent(question, null).overview()
-        || docs.webOverview(question)
-        || question.matches(
-            "(?is).*\\b(files|folders|tech stack|languages|this site|project structure)\\b.*")) {
-      var overview = docs.overview(question);
-      String summary = overview.text();
-      if (overview.needsExplanation()) {
-        try {
-          summary = explainer.explain(question, overview.evidence(), false) + "\n\n" + summary;
-        } catch (Problem unavailable) {
-          summary += "\nNo verified summary available. Open a file to inspect its contents.";
-        }
-      }
-      return new ChatReply(summary, overview.evidence(), null, "", List.of(), List.of());
-    }
-    var excerpts = docs.find(question);
-    return explainFile(question, excerpts, docs);
-  }
-
-  private ChatReply explainFile(String question, List<SourceUnit> excerpts, TextSources docs) {
-    String fallback =
-        excerpts.getFirst().textSource() ? docs.facts(excerpts) : SourceFlow.fallback(excerpts);
-    if (question.matches(
-        "(?is).*\\b(list|show|which|what"
-            + " (?:is|are)|where)\\b.*\\b(stylesheets?|links?|scripts?|images?|headings?|forms?|buttons?|pages?|title|css)\\b.*"))
-      return new ChatReply(fallback, excerpts, null, "", List.of(), List.of());
-    try {
-      return new ChatReply(
-          explainer.explain(question, excerpts, false), excerpts, null, "", List.of(), List.of());
-    } catch (Problem unavailable) {
-      return new ChatReply(
-          fallback,
-          excerpts,
-          null,
-          "",
-          List.of(),
-          unavailable.status.is5xxServerError() ? List.of(unavailable.getMessage()) : List.of());
-    }
-  }
-
   private ChatReply plain(String text) {
     return new ChatReply(text, List.of(), null, "", List.of(), List.of());
-  }
-
-  private String quote(String identifier) {
-    return "\"" + identifier + "\"";
   }
 }

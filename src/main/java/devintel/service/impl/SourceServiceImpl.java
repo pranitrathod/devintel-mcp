@@ -5,6 +5,7 @@ import devintel.dto.response.Answer;
 import devintel.entity.SourceUnit;
 import devintel.exception.Problem;
 import devintel.repository.SourceRepository;
+import devintel.service.CurrentUser;
 import devintel.service.ProjectIndex;
 import devintel.service.SourceService;
 import devintel.util.*;
@@ -17,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class SourceServiceImpl implements SourceService {
   private static final Logger log = LoggerFactory.getLogger(SourceServiceImpl.class);
   private final ProjectIndex index;
+  private final CurrentUser currentUser;
   private final ProjectReader projects;
   private final JavaAnalyzer analyzer;
   private final SourceRepository repository;
@@ -31,7 +33,9 @@ public class SourceServiceImpl implements SourceService {
       SourceRepository repository,
       LocalModel model,
       TransactionTemplate transactions,
-      EvidenceSearch search) {
+      EvidenceSearch search,
+      CurrentUser currentUser) {
+    this.currentUser = currentUser;
     this.index = index;
     this.projects = projects;
     this.analyzer = analyzer;
@@ -41,46 +45,63 @@ public class SourceServiceImpl implements SourceService {
     this.search = search;
   }
 
-  public synchronized ImportResult index(String path) {
-    return save(projects.read(path));
+  @Override
+  public ImportResult index(String path) {
+    return importSources(projects.read(path));
   }
 
-  public synchronized ImportResult indexZip(java.io.InputStream input) {
-    return save(projects.archive(input));
+  @Override
+  public ImportResult indexZip(java.io.InputStream input) {
+    return importSources(projects.archive(input));
   }
 
-  private ImportResult save(ProjectReader.Sources sources) {
-    var files = sources.files();
-    var javaFiles = new LinkedHashMap<String, String>();
-    files.forEach(
-        (name, body) -> {
-          if (name.toLowerCase(Locale.ROOT).endsWith(".java")) javaFiles.put(name, body);
-        });
+  private ImportResult importSources(ProjectReader.Sources sources) {
+    String owner = currentUser.username();
+    Map<String, String> files = sources.files();
+    var javaFiles = selectJavaFiles(files);
     List<SourceUnit> units =
         javaFiles.isEmpty() ? new ArrayList<>() : analyzer.parse(javaFiles, true);
-    var parsed = new HashSet<String>();
-    units.forEach(unit -> parsed.add(unit.path));
-    files.forEach(
-        (name, body) -> {
-          if (!parsed.contains(name)) TextSources.chunk(name, body, units);
-        });
-    if (units.isEmpty() || units.size() > 10000)
+    Set<String> parsedPaths = new HashSet<>();
+    units.forEach(unit -> parsedPaths.add(unit.path));
+
+    // Files without Java declarations remain searchable as text.
+    for (var file : files.entrySet()) {
+      if (!parsedPaths.contains(file.getKey())) {
+        TextSources.chunk(file.getKey(), file.getValue(), units);
+      }
+    }
+    if (units.isEmpty() || units.size() > 10000) {
       throw new Problem(
           "Select a smaller project with up to 10,000 declarations and text excerpts.");
-    boolean failed = !embedDeclarations(units);
+    }
+
+    boolean embeddingFailed = !embedDeclarations(units);
+    replaceIndex(owner, units);
+    int textFiles = files.size() - parsedPaths.size();
+    int javaFallbacks = javaFiles.size() - parsedPaths.size();
+    return new ImportResult(
+        units.size(), files.size(), textFiles, javaFallbacks, sources.skipped(), embeddingFailed);
+  }
+
+  private Map<String, String> selectJavaFiles(Map<String, String> files) {
+    var javaFiles = new LinkedHashMap<String, String>();
+    for (var file : files.entrySet()) {
+      if (file.getKey().toLowerCase(Locale.ROOT).endsWith(".java")) {
+        javaFiles.put(file.getKey(), file.getValue());
+      }
+    }
+    return javaFiles;
+  }
+
+  // Serialize only the database swap. Downloads and model calls run outside this lock.
+  private synchronized void replaceIndex(String owner, List<SourceUnit> units) {
+    units.forEach(unit -> unit.assignTo(owner));
     transactions.executeWithoutResult(
         status -> {
-          repository.deleteAllInBatch();
+          repository.deleteIndex(owner);
           repository.saveAll(units);
         });
     log.atInfo().addKeyValue("declarations", units.size()).log("Source index replaced");
-    return new ImportResult(
-        units.size(),
-        files.size(),
-        files.size() - parsed.size(),
-        javaFiles.size() - parsed.size(),
-        sources.skipped(),
-        failed);
   }
 
   // TextSources ranks non-Java excerpts directly. Only Java declarations need vectors.
@@ -104,13 +125,16 @@ public class SourceServiceImpl implements SourceService {
     }
   }
 
+  @Override
   public List<SourceUnit> file(String path) {
-    var result = repository.findByPathOrderByFirstLineAscIdAsc(path);
+    var result =
+        repository.findByOwnerAndPathOrderByFirstLineAscIdAsc(currentUser.username(), path);
     if (result.isEmpty())
       throw new Problem("This file is not in the current index. Refresh the workspace.");
     return result;
   }
 
+  @Override
   public List<SourceUnit> search(String question) {
     var active = index.snapshot();
     if (active.units().isEmpty()) throw new Problem("Import a project in Source Explorer first.");
@@ -126,6 +150,7 @@ public class SourceServiceImpl implements SourceService {
     return search.find(active.units(), question, vector);
   }
 
+  @Override
   public Answer answer(String question) {
     var evidence = search(question);
     StringBuilder context = new StringBuilder();

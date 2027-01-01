@@ -27,22 +27,21 @@ class BuildGuideTest {
                 new Class<?>[] {SourceRepository.class},
                 (proxy, method, args) -> {
                   if (method.getName().equals("revision")) return 0L;
-                  if (method.getName().equals("findAll")) return imported;
+                  if (method.getName().equals("findByOwnerOrderById")) return imported;
                   throw new AssertionError(method);
                 });
     var target = new Target("localhost", 5432, "assets", "inventory", "reader", "", Set.of());
     var chat =
         new ProjectChatImpl(
-            new ProjectIndex(repository),
+            new ProjectIndex(repository, () -> "test"),
             new EvidenceSearch(),
-            null,
             null,
             null,
             target,
             null,
             null,
             guide,
-            "Pranit");
+            () -> "Pranit");
     var session = new MockHttpSession();
     assertEquals(2, chat.workspace().declarations());
     for (String q :
@@ -73,8 +72,7 @@ class BuildGuideTest {
   @Test
   void answersFromProfileEvenWithoutOllamaOrAnIndex() {
     var session = new MockHttpSession();
-    var chat =
-        new ProjectChatImpl(null, null, null, null, null, null, null, null, null, "  Asha  ");
+    var chat = new ProjectChatImpl(null, null, null, null, null, null, null, null, () -> "Asha");
     for (String q :
         List.of(
             "Whats my name?",
@@ -90,8 +88,6 @@ class BuildGuideTest {
     assertEquals(
         "I only have your display name, Asha.",
         chat.ask("What is my full name?", session).answer());
-    var empty = new ProjectChatImpl(null, null, null, null, null, null, null, null, null, " ");
-    assertTrue(empty.ask("Whats my name?", session).answer().contains("don't know"));
   }
 
   @Test

@@ -18,8 +18,6 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 @EnabledIfSystemProperty(named = "interview", matches = "true")
 class InterviewTest {
   private final ObjectMapper mapper = new ObjectMapper();
-  private final CookieManager cookies = new CookieManager();
-  private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
   private final URI chat =
       URI.create("http://127.0.0.1:" + Integer.getInteger("interviewPort", 8080) + "/api/chat");
 
@@ -27,49 +25,51 @@ class InterviewTest {
   void interview() throws Exception {
     List<String> failures = new ArrayList<>();
     int count = 0;
-    for (String line : Files.readAllLines(Path.of("src/test/resources/interview.tsv"))) {
-      if (line.isBlank()) {
-        cookies.getCookieStore().removeAll();
-        continue;
+    try (var http = new InterviewSession(chat)) {
+      for (String line : Files.readAllLines(Path.of("src/test/resources/interview.tsv"))) {
+        if (line.isBlank()) {
+          assertEquals(200, http.send(HttpRequest.newBuilder(chat).DELETE().build()).statusCode());
+          continue;
+        }
+        var pair = line.split("\\t", 2);
+        var request =
+            HttpRequest.newBuilder(chat)
+                .timeout(Duration.ofSeconds(195))
+                .header("Content-Type", "application/json")
+                .POST(
+                    HttpRequest.BodyPublishers.ofString(
+                        mapper.writeValueAsString(Map.of("question", pair[0]))))
+                .build();
+        var response = http.send(request);
+        var body = mapper.readTree(response.body());
+        count++;
+        if (pair[0].equals("How are duplicate tickets prevented?")) {
+          String flow = body.path("answer").asText();
+          assertTrue(
+              flow.contains("Return existing")
+                  && flow.contains("HttpStatus.CONFLICT")
+                  && flow.contains("getPriority()"),
+              "Retry branch evidence missing");
+        }
+        if (pair[0].equals("Explain TicketServiceImpl.create")) {
+          String detail = body.path("answer").asText();
+          assertTrue(
+              detail.contains("requester")
+                  && detail.contains("tickets.save")
+                  && !detail.toLowerCase(Locale.ROOT).contains("email"));
+        }
+        if (pair[0].equals("What is the fix?"))
+          assertFalse(
+              body.path("answer").asText().contains("Inventory"),
+              "Payment follow-up lost its subject");
+        if (pair[0].equals("Which tables are used?"))
+          assertFalse(
+              body.path("tables").toString().matches(".*\\\"(ticket_id|ticket|appuser)\\\".*"),
+              "False table from JPQL or UPSERT");
+        if (!matches(body, pair[1], response.statusCode()))
+          failures.add(
+              count + " " + pair[0] + " expected " + pair[1] + " HTTP " + response.statusCode());
       }
-      var pair = line.split("\\t", 2);
-      var request =
-          HttpRequest.newBuilder(chat)
-              .timeout(Duration.ofSeconds(195))
-              .header("Content-Type", "application/json")
-              .POST(
-                  HttpRequest.BodyPublishers.ofString(
-                      mapper.writeValueAsString(Map.of("question", pair[0]))))
-              .build();
-      var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-      var body = mapper.readTree(response.body());
-      count++;
-      if (pair[0].equals("How are duplicate tickets prevented?")) {
-        String flow = body.path("answer").asText();
-        assertTrue(
-            flow.contains("Return existing")
-                && flow.contains("HttpStatus.CONFLICT")
-                && flow.contains("getPriority()"),
-            "Retry branch evidence missing");
-      }
-      if (pair[0].equals("Explain TicketServiceImpl.create")) {
-        String detail = body.path("answer").asText();
-        assertTrue(
-            detail.contains("requester")
-                && detail.contains("tickets.save")
-                && !detail.toLowerCase(Locale.ROOT).contains("email"));
-      }
-      if (pair[0].equals("What is the fix?"))
-        assertFalse(
-            body.path("answer").asText().contains("Inventory"),
-            "Payment follow-up lost its subject");
-      if (pair[0].equals("Which tables are used?"))
-        assertFalse(
-            body.path("tables").toString().matches(".*\\\"(ticket_id|ticket|appuser)\\\".*"),
-            "False table from JPQL or UPSERT");
-      if (!matches(body, pair[1], response.statusCode()))
-        failures.add(
-            count + " " + pair[0] + " expected " + pair[1] + " HTTP " + response.statusCode());
     }
     assertEquals(59, count);
     assertTrue(failures.isEmpty(), String.join("\n", failures));

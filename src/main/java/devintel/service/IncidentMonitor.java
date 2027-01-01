@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-/** Single-user lab. Failures come from executing the three checks with controlled inputs. */
+/** Shared operator-configured checks or controlled examples, independent of imported code. */
 @Service
 public class IncidentMonitor {
   private static final Logger log = LoggerFactory.getLogger(IncidentMonitor.class);
@@ -131,7 +131,7 @@ public class IncidentMonitor {
               check.fix(),
               check.source()));
       if (history.size() > 60) history.removeLast();
-      var entry = check.up() ? log.atInfo() : log.atError();
+      var entry = endpoints.configured() && !check.up() ? log.atError() : log.atInfo();
       entry.log(
           "monitor={} service={} result={} source={}",
           endpoints.configured() ? "http" : "synthetic",

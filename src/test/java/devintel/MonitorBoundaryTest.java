@@ -22,10 +22,39 @@ class MonitorBoundaryTest {
         "Api=http://localhost:65536/a,Jobs=http://localhost:2/b,Worker=http://localhost:3/c",
         "Api=http://example.com:1/a,Jobs=http://localhost:2/b,Worker=http://localhost:3/c",
         "Api=http://localhost:1/a?key=x,Jobs=http://localhost:2/b,Worker=http://localhost:3/c",
-        "Api=http://localhost:1/a,Jobs=http://localhost:2/b"
+        "Api=http://localhost:1/a,Jobs=http://localhost:2/b,Third=http://localhost:3/c,Fourth=http://localhost:4/d"
       })
   void invalidConfigurationFailsClosed(String config) {
     assertThrows(IllegalArgumentException.class, () -> new HealthEndpoints(config));
+  }
+
+  @Test
+  void singleEndpointReceivesOneGetPerRoundRegardlessOfDashboardReads() throws Exception {
+    var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var reads = new AtomicInteger();
+    server.createContext(
+        "/health",
+        exchange -> {
+          if ("GET".equals(exchange.getRequestMethod())) reads.incrementAndGet();
+          exchange.sendResponseHeaders(204, -1);
+          exchange.close();
+        });
+    server.start();
+    try {
+      var endpoint = "Orders=http://127.0.0.1:" + server.getAddress().getPort() + "/health";
+      var monitor = new IncidentMonitor(new HealthEndpoints(endpoint));
+      monitor.probe();
+      for (int i = 0; i < 20; i++) {
+        var snapshot = monitor.snapshot();
+        assertEquals(1, snapshot.checks().size());
+        assertTrue(snapshot.checks().getFirst().up());
+      }
+      assertEquals(1, reads.get());
+      monitor.probe();
+      assertEquals(2, reads.get());
+    } finally {
+      server.stop(0);
+    }
   }
 
   @Test

@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DevIntel · Ask DevIntel</title>
 <link rel="stylesheet" href="style.css">
+<script defer src="session.js"></script>
 <script defer src="app.js"></script>
+<script defer src="monitor.js"></script>
 </head>
 <body>
 <div id="shade" hidden></div>
@@ -30,7 +32,8 @@
     <button class="link" id="help" data-icon="help">Quick guide</button>
     <div class="account">
       <span class="tile" id="avatar" aria-hidden="true">?</span>
-      <div><b id="displayName">Local user</b><small>Workspace user</small></div>
+      <div><b id="displayName">Account</b></div>
+      <button type="button" id="logout">Sign out</button>
     </div>
     <div class="credit">Developed by <strong>Pranit Rathod</strong></div>
   </div>
@@ -39,7 +42,6 @@
   <header>
     <button class="icon" id="menu" aria-label="Open sidebar" data-icon="panel"></button>
     <span data-icon="layers" class="crumb"></span><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Ask DevIntel</b>
-    <span id="health" role="status" title="DevIntel API availability">Checking…</span>
     <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
   </header>
   <section id="ask">
@@ -83,9 +85,8 @@
         <div class="panelHead"><h3 data-icon="pulse">Service checks</h3></div>
         <div id="monitorLabel">Checking status…</div>
         <div id="serviceRows"></div>
-        <div class="panelFoot"><button data-open="incidents">View incident log <span data-icon="arrow"></span></button></div>
+        <div class="panelFoot"><button data-open="incidents"><span id="monitorLink">View incident log</span> <span data-icon="arrow"></span></button></div>
       </div>
-      <div class="note" data-icon="lock">Ollama runs locally. Weather requests use Open-Meteo.</div>
     </div>
   </section>
   <section class="tool" id="incidents" hidden>
@@ -139,7 +140,7 @@
 <dialog id="importer" aria-labelledby="import-title">
   <button class="icon close" data-icon="close" aria-label="Close"></button>
   <h3 id="import-title">Import project</h3>
-  <p>Import approved source only. A successful import replaces the current project and clears this chat.</p>
+  <p>Import approved source only. A successful import replaces your current project and clears this chat.</p>
   <form id="project">
     <label for="location">GitHub URL or local folder</label>
     <input id="location" name="path" maxlength="1000" placeholder="https://github.com/owner/repository">
@@ -155,8 +156,7 @@
   <button class="icon close" data-icon="close" aria-label="Close"></button>
   <h3 id="guide-title">Quick guide</h3>
   <p>Ask “How was DevIntel built?” to see this build’s architecture and source references. Use “Code: …” for questions about the imported project.</p>
-  <p>Incident monitor identifies the check type and records status changes. Use “General: …” for a local model answer without project context.</p>
-  <p>“Weather in Mumbai” sends a city name and coordinates to Open-Meteo for current conditions.</p>
+  <p>Service checks use local endpoints configured at startup. To monitor a running app, set MONITOR_ENDPOINTS before starting DevIntel, for example Orders=http://127.0.0.1:8081/actuator/health. Use “General: …” for a local model answer without project context.</p>
   <p>Import a project, then ask about code or data in the same message. The database connection comes from your server settings. Importing a repository leaves it unchanged.</p>
   <p>With the supplied asset data, import the bundled order example and ask “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”.</p>
   <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K for a new chat. Recent questions stay in this tab until you clear the chat or reload.</p>

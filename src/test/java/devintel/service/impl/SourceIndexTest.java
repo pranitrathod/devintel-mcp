@@ -63,7 +63,7 @@ class SourceIndexTest {
                 (proxy, method, args) ->
                     switch (method.getName()) {
                       case "revision" -> rows.getLast().id;
-                      case "findAll" -> {
+                      case "findByOwnerOrderById" -> {
                         loads++;
                         yield rows;
                       }
@@ -71,13 +71,14 @@ class SourceIndexTest {
                     });
     source =
         new SourceServiceImpl(
-            new ProjectIndex(repository),
+            new ProjectIndex(repository, () -> "test"),
             null,
             null,
             repository,
             model,
             null,
-            new EvidenceSearch());
+            new EvidenceSearch(),
+            () -> "test");
   }
 
   @AfterEach

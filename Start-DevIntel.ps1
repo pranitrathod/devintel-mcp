@@ -17,6 +17,7 @@ function Test-DevIntelPort([int]$Port) {
 Push-Location $PSScriptRoot
 $oldIndexPassword = $env:DEVINTEL_PASSWORD
 $oldReaderPassword = $env:TARGET_PASSWORD
+$oldCode = $env:DEVINTEL_REGISTRATION_CODE
 $oldJavaHome = $env:JAVA_HOME
 try {
     $compiler = (Get-Command javac -CommandType Application -ErrorAction Stop).Source
@@ -61,12 +62,18 @@ try {
         $reader = if ($env:TARGET_USER) { $env:TARGET_USER } else { 'asset_reader' }
         $env:TARGET_PASSWORD = [Net.NetworkCredential]::new('',(Read-Host "$reader password" -AsSecureString)).Password
     }
+    # Grant account creation only to people with access to this console or a shared code.
+    if (!$oldCode) {
+        $env:DEVINTEL_REGISTRATION_CODE = [Guid]::NewGuid().ToString('N').Substring(0, 16)
+        Write-Host "New account code (valid until restart): $env:DEVINTEL_REGISTRATION_CODE"
+    }
     Write-Host "Open http://localhost:$port after startup. Press Ctrl+C to stop."
     & $java -jar $jar
     if ($LASTEXITCODE -ne 0) { throw 'DevIntel stopped. Check the startup log above.' }
 } finally {
     $env:DEVINTEL_PASSWORD = $oldIndexPassword
     $env:TARGET_PASSWORD = $oldReaderPassword
+    $env:DEVINTEL_REGISTRATION_CODE = $oldCode
     $env:JAVA_HOME = $oldJavaHome
     Pop-Location
 }

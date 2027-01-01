@@ -3,7 +3,9 @@ package devintel.entity;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "source_unit", indexes = @Index(columnList = "symbol"))
+@Table(
+    name = "source_unit",
+    indexes = {@Index(columnList = "symbol"), @Index(columnList = "owner, id")})
 public class SourceUnit {
   @Id
   @GeneratedValue(strategy = GenerationType.SEQUENCE)
@@ -30,6 +32,15 @@ public class SourceUnit {
   @Column(columnDefinition = "text")
   @com.fasterxml.jackson.annotation.JsonIgnore
   public String embedding;
+
+  // Rows from before login was introduced remain unassigned and inaccessible.
+  @Column(length = 40, updatable = false)
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private String owner;
+
+  public void assignTo(String username) {
+    owner = username;
+  }
 
   protected SourceUnit() {}
 

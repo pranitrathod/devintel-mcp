@@ -136,7 +136,7 @@ public class BuildGuide {
           "PostgresDao.execute");
     } else if (q.matches("(?s).*\\b(incidents?|monitoring|monitor|rca|failures?|logs?)\\b.*")) {
       response.add(
-          "DevIntel runs three checks and logs state changes. Synthetic checks use controlled"
+          "DevIntel logs changes in configured checks. Synthetic checks use controlled"
               + " inputs. With configured health URLs it checks HTTP responses instead.",
           "IncidentMonitor.probe",
           "HealthEndpoints.probe");

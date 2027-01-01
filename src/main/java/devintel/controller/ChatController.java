@@ -28,6 +28,6 @@ public class ChatController {
 
   @DeleteMapping
   public void clear(HttpSession session) {
-    session.invalidate();
+    chat.clear(session);
   }
 }
