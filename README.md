@@ -152,7 +152,7 @@ Try **“Give me data of this table”** immediately after a successful lookup. 
 ### Operate an existing installation
 
 - Before the first upgrade, stop DevIntel and back up the `devintel` database containing accounts and imported code. Keep the backup outside `SOURCE_ROOT`. Do not rerun `db/setup.sql`.
-- Confirm `spring.datasource.url` points to the workspace database. Flyway records the previous schema at version 0 and applies [the first migration](src/main/resources/db/migration/V1__workspace_accounts_and_source.sql). On a new database it creates the schema directly. Hibernate then validates the mappings. The reader database stays separate.
+- Confirm `spring.datasource.url` points to the workspace database. Flyway records the previous schema at version 0 and applies [the first migration](src/main/resources/db/migration/V1__workspace_accounts_and_source.sql). On a new database it creates the schema directly. Hibernate then validates the mappings. The reader database stays separate. Restrict access to PostgreSQL logs and backups because they can contain imported code.
 - During an import, two writes to the same account run one at a time. The last committed replacement becomes active. In chat, HTTP 409 means another operation is in progress. For an unexpected server failure, match the reference in the response with `reference=` in the application log.
 - Keep this configuration on a trusted machine. The source folder, business database permissions and monitors are shared between accounts. Before offering access to unrelated users, isolate those resources, put login behind HTTPS with rate limiting and test backup restoration and capacity in the deployment environment.
 

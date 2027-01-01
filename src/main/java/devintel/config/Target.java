@@ -45,7 +45,7 @@ public class Target {
             + port
             + "/"
             + database
-            + "?connectTimeout=4&socketTimeout=12&sslmode="
+            + "?connectTimeout=4&socketTimeout=12&logServerErrorDetail=false&sslmode="
             + tls,
         reader,
         password);
