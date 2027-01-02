@@ -17,7 +17,7 @@ public class Target {
       @Value("${devintel.database}") String database,
       @Value("${devintel.schema}") String schema,
       @Value("${devintel.reader}") String reader,
-      @Value("${devintel.password}") String password,
+      @Value("${devintel.reader-password}") String password,
       @Value("${devintel.tables}") Set<String> tables) {
     if (!host.matches("[a-zA-Z0-9.-]+")
         || !database.matches("[a-zA-Z0-9_-]+")

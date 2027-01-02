@@ -5,11 +5,37 @@ permissions:
 jobs:
   workspace:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-postgres-only
+        ports: ["127.0.0.1:5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '21', cache: maven}
-      - run: mvn -B verify
+      - name: Verify database access with separate workspace and reader passwords
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: ci-postgres-only
+        run: |
+          set -euo pipefail
+          export DEVINTEL_PASSWORD="$(openssl rand -hex 16)"
+          export TARGET_PASSWORD="$(openssl rand -hex 16)"
+          psql -X -v ON_ERROR_STOP=1 postgres <<SQL
+          CREATE ROLE devintel_app LOGIN PASSWORD '$DEVINTEL_PASSWORD';
+          CREATE ROLE asset_reader LOGIN PASSWORD '$TARGET_PASSWORD';
+          ALTER ROLE asset_reader SET default_transaction_read_only = on;
+          CREATE DATABASE devintel OWNER devintel_app;
+          CREATE DATABASE assets;
+          SQL
+          psql -X -v ON_ERROR_STOP=1 assets -f db/assets.sql
+          mvn -B -Dlive=true verify
   backend:
     defaults: {run: {working-directory: incident-demo}}
     services:

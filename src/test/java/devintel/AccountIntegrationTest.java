@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
       "spring.datasource.url=jdbc:h2:mem:accounts;MODE=PostgreSQL",
       "spring.datasource.username=sa",
       "spring.datasource.password=",
-      "devintel.password=test",
+      "devintel.reader-password=test",
       "devintel.registration-code=local-test-code",
       "devintel.embeddings=false",
       "devintel.source-root=.",
