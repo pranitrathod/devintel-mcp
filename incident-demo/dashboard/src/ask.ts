@@ -40,7 +40,7 @@ export class AskCode implements OnChanges,OnDestroy {
     this.query=this.http.post<{answer:string,evidence:string,citationReview:string}>('/api/ai/chat',
       {question:this.submitted},{headers:{Authorization:'Bearer '+this.token}}).subscribe({
         next:r=>{this.pending=false;this.runbook=r;},
-        error:e=>{this.pending=false;this.ai=e.status===422?'No indexed runbook evidence. Add a relevant document in Knowledge.':'Runbook search unavailable. Check MCP and Ollama.';}
+        error:e=>{this.pending=false;this.ai=e.status===422?'No indexed runbook evidence. Add a relevant document in Knowledge.':'Runbook search is unavailable. Please try again.';}
       });
   }
   get columns(){return Object.keys(this.table?.rows[0]||{});}
@@ -73,7 +73,7 @@ export class AskCode implements OnChanges,OnDestroy {
   }
   get examples(){
     const defaultRepo=this.graph.units.some(u=>u.name==='KnowledgeController');
-    if(defaultRepo)return ['Which tables does POST /api/knowledge/documents write to?','Trace GET /api/ai/telemetry/live','Explain KnowledgeServiceImpl.java','Trace POST /api/knowledge/search','Where is Kafka used?'];
+    if(defaultRepo)return ['Which tables does POST /api/knowledge/documents write to?','Trace GET /api/ai/telemetry/live','Explain KnowledgeServiceImpl.java','Trace POST /api/knowledge/search','Explain KnowledgeController'];
     return [...this.graph.units.flatMap(u=>u.routes.map(r=>'Trace '+r.mapping)).slice(0,3),...this.graph.units.slice(0,2).map(u=>'Explain '+u.name)];
   }
   reset(q:string){
@@ -115,7 +115,7 @@ export class AskCode implements OnChanges,OnDestroy {
     this.http.post<{answer:string}>('/api/ai/code/explain',{question:this.submitted,facts},
       {headers:{Authorization:'Bearer '+this.token}}).subscribe({
         next:r=>{if(this.revision===revision){this.ai=r.answer;this.pending=false;}},
-        error:()=>{if(this.revision===revision){this.ai='Model unavailable. Check analyst access and the Ollama models.';this.pending=false;}}
+        error:()=>{if(this.revision===revision){this.ai='Analysis is unavailable. Check your analyst access and try again.';this.pending=false;}}
       });
   }
 }

@@ -14,7 +14,7 @@ interface Doc {id:string;title:string;status:string;created_at:string;}
 interface Answer {citationReview:string;answer:string;evidence:string;tool:string;}
 @Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace,AskCode,HealthReplay,LiveTelemetry,TrafficLab],templateUrl:'./app.html'})
 class App implements OnInit,OnDestroy {
-  docs:Doc[]=[]; title=''; body=''; question='Why does HikariCP report connection timeouts?'; answer:Answer|null=null;
+  docs:Doc[]=[]; title=''; body=''; question='Why is the database connection pool timing out?'; answer:Answer|null=null;
   busy=false; uploading=false; error=''; timer?:ReturnType<typeof setInterval>;
   constructor(private http:HttpClient){}
   Math=Math;
@@ -44,7 +44,7 @@ class App implements OnInit,OnDestroy {
       if(!data.demo&&!this.timer){
         this.http.get<boolean>('/api/ai/lab/enabled').subscribe({next:on=>this.labEnabled=on,error:()=>this.labEnabled=false});
         this.timer=setInterval(()=>{if(!document.hidden&&this.page==='Knowledge')this.refresh();},10000);}
-    },error:()=>{this.loading=false;this.loadError='Incident feed unavailable. Check gateway and Redis connectivity.';}});
+    },error:()=>{this.loading=false;this.loadError='The incident feed is unavailable. Please try again.';}});
   }
   select(id:string){
     const v=this.views.find(x=>x.incident.id===id);
@@ -58,7 +58,14 @@ class App implements OnInit,OnDestroy {
   y(ms:number){return 120-120*ms/this.ceiling;}
   get timeline(){return this.current.investigation.timeline.filter(e=>this.focus.length?this.focus.includes(e.id):
     (!this.selected||e.service===this.selected)&&(this.showMetrics||!e.message.startsWith('p95_ms=')));}
-  get titleText(){return this.current.investigation.hypotheses[0]?.cause||'Telemetry investigation';}
+  private readonly sampleLabels = new Map([
+    ['postgres', 'Database'], ['redis', 'Cache'], ['kafka', 'Event stream'],
+    ['Kafka consumer backlog', 'Message backlog']
+  ]);
+  displayLabel(incident: Case, name = '') {
+    return incident.synthetic ? this.sampleLabels.get(name) ?? name : name;
+  }
+  get titleText(){return this.displayLabel(this.current, this.current.investigation.hypotheses[0]?.cause)||'Telemetry investigation';}
   get headers(){return {Authorization:'Bearer '+this.token};}
   loadCode(importing=false){
     this.busy=true;this.error='';
@@ -75,7 +82,7 @@ class App implements OnInit,OnDestroy {
     const id=this.current.id;this.busy=true;this.error='';
     this.http.post<Answer>('/api/ai/cases/'+id+'/rca',null,{headers:this.headers}).subscribe({
       next:r=>{if(this.current.id===id)this.generated=r;this.busy=false;},
-      error:()=>{this.busy=false;this.error='RCA unavailable. Check analyst token, MCP and model connectivity.';}});
+      error:()=>{this.busy=false;this.error='Analysis is unavailable. Check your analyst access and try again.';}});
   }
   download(){
     const c=this.current;
@@ -88,7 +95,7 @@ class App implements OnInit,OnDestroy {
   ngOnDestroy(){clearInterval(this.timer);}
   refresh(){this.http.get<Doc[]>('/api/knowledge/documents').subscribe({next:d=>this.docs=d,error:()=>{}});}
   upload(){this.uploading=true;this.error='';this.http.post('/api/knowledge/documents',{title:this.title,text:this.body}).subscribe({next:()=>{this.title='';this.body='';this.uploading=false;this.refresh();},error:()=>{this.error='Upload failed. Check the knowledge service.';this.uploading=false;}});}
-  ask(){if(isTableQuestion(this.question)){this.askAbout(this.question);return;}this.busy=true;this.error='';this.answer=null;this.http.post<Answer>('/api/ai/chat',{question:this.question}).subscribe({next:a=>{this.answer=a;this.busy=false;},error:()=>{this.error='Investigation failed. Check the MCP server and Ollama model.';this.busy=false;}});}
+  ask(){if(isTableQuestion(this.question)){this.askAbout(this.question);return;}this.busy=true;this.error='';this.answer=null;this.http.post<Answer>('/api/ai/chat',{question:this.question}).subscribe({next:a=>{this.answer=a;this.busy=false;},error:()=>{this.error='The investigation could not finish. Please try again.';this.busy=false;}});}
   get ready(){return this.docs.filter(d=>d.status==='READY').length;}
 }
 bootstrapApplication(App,{providers:[provideHttpClient()]}).catch(console.error);

@@ -22,9 +22,9 @@ svg{height:18px;width:18px;flex:none;vertical-align:middle}
 .secondary{background:var(--soft);border:1px solid var(--line)}
 .secondary:hover{border-color:var(--edge)}
 aside{position:fixed;inset:0 auto 0 0;width:var(--width);background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto;padding:0 16px 18px;z-index:4}
-.brand,header,.account,.tools,.local{display:flex;align-items:center}
+.brand,header,.account,.tools{display:flex;align-items:center}
 .brand{height:72px;flex:none;padding:0 6px;gap:10px;font-size:21px;font-weight:690;letter-spacing:-.75px}
-.brand>svg{width:30px;height:30px}
+.brand>img{flex:none}
 #collapse{margin-left:auto;color:var(--dim)}
 #clear{margin:13px 3px 4px;justify-content:flex-start;height:43px}
 kbd{font:12px "Segoe UI",sans-serif;margin-left:auto;border:1px solid #07302b38;border-radius:5px;padding:2px 6px}
@@ -58,11 +58,12 @@ header{height:64px;border-bottom:1px solid var(--line);padding:0 3%;gap:12px;col
 header b{color:var(--ink)}
 .divider{opacity:.6}
 #theme{margin-left:auto}
-#menu{display:none}
+#menu,.titleMark{display:none}
 @media(min-width:861px){
   .compact aside{display:none}
   .compact main{margin:0}
   .compact #menu{display:flex}
+  .compact .titleMark{display:block}
 }
 h1,p{margin:0}
 h1{font-size:clamp(38px,4vw,54px);line-height:1.16;font-weight:650;letter-spacing:-2.3px}
@@ -81,8 +82,7 @@ textarea{display:block;resize:vertical}
 #scopeName{max-width:210px}
 .tools svg{width:16px}
 .tools button:hover{border-color:var(--edge)}
-.local{margin-left:auto;color:var(--dim);gap:7px;font-size:12px;white-space:nowrap}
-#send{height:38px;white-space:nowrap}
+#send{margin-left:auto;height:38px;white-space:nowrap}
 .started #welcome,.started #suggestions{display:none}
 #conversation{overflow-wrap:anywhere}
 .started #chat textarea{min-height:48px}
@@ -131,14 +131,14 @@ dialog .primary{width:100%;margin-top:14px}
   .open aside{display:flex}
   main{margin:0}
   #menu{display:flex}
+  .titleMark{display:block}
   #shade{position:fixed;inset:0;z-index:3}
 }
 @media(max-width:590px){
   header{height:54px;gap:6px}
-  .crumb,.local{display:none}
+  .crumb{display:none}
   #send{font-size:12px;padding:0 9px}
   #scope{flex:1}
-  #send{margin-left:auto}
   .tool form{flex-wrap:wrap}
   .tool h1{font-size:31px}
 }

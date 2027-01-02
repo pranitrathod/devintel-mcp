@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DevIntel · Ask DevIntel</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="/devintel.svg">
 <link rel="stylesheet" href="style.css">
 <script defer src="session.js"></script>
 <script defer src="app.js"></script>
@@ -12,7 +13,7 @@
 <body>
 <div id="shade" hidden></div>
 <aside id="rail">
-  <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="#56edcc" d="m17 1 16 8-16 8L1 9Z"/><path fill="#29bdaa" d="m1 13 16 8 16-8v5l-16 8-16-8Z"/><path fill="#207f80" d="m1 22 16 8 16-8v4l-16 8-16-8Z"/></svg><div class="brandText">DevIntel<small>Developed for Developers</small></div><button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
+  <div class="brand"><img src="/devintel.svg" alt="" width="30" height="30"><div class="brandText">DevIntel<small>Developed for Developers</small></div><button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
   <button id="clear" class="secondary" data-icon="plus">New question<kbd>Ctrl K</kbd></button>
   <div class="railScroll">
   <h2>Project</h2>
@@ -41,7 +42,7 @@
 <main>
   <header>
     <button class="icon" id="menu" aria-label="Open sidebar" data-icon="panel"></button>
-    <span data-icon="layers" class="crumb"></span><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Ask DevIntel</b>
+    <img class="titleMark" src="/devintel.svg" width="28" height="28" alt="DevIntel"><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Ask DevIntel</b>
     <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
   </header>
   <section id="ask">
@@ -62,7 +63,6 @@
         <div class="tools">
 
           <button id="scope" data-icon="folder" type="button" data-import><span id="scopeName">Choose project</span><span data-icon="down"></span></button>
-          <span class="local" data-icon="chip">Local inference</span>
           <button class="primary" id="send" type="submit" data-icon="arrow">Ask DevIntel</button>
         </div>
       </form>
@@ -112,7 +112,7 @@
   </section>
   <section id="source" class="tool" hidden>
     <span class="tile" data-icon="code"></span><h1>Source explorer</h1>
-    <p>Search source files, text, Java methods, endpoints and table references.</p>
+    <p>Search source files, text, methods, endpoints and table references.</p>
     <button class="secondary" data-import data-icon="folderPlus">Import project</button>
     <form id="search"><input name="question" maxlength="1000" aria-label="Search source" placeholder="Search for a method, class or table" required><button class="primary" data-icon="search">Search</button></form>
     <article></article>
@@ -147,7 +147,7 @@
     <button type="button" class="link" id="fixture" data-icon="code">Select bundled order example</button>
     <label for="archive">Or upload a ZIP from your computer</label>
     <input type="file" id="archive" accept=".zip,application/zip">
-    <p class="importHint">GitHub → Code → Download ZIP. Up to 50 MB. Java, HTML, CSS, scripts and other UTF-8 source files are indexed locally. Remove credentials before importing.</p>
+    <p class="importHint">Choose a ZIP file up to 50 MB. DevIntel indexes UTF-8 source files locally. Remove credentials before importing.</p>
     <div role="status" id="importStatus"></div>
     <button class="primary" data-icon="upload">Import project</button>
   </form>

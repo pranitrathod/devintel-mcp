@@ -24,7 +24,12 @@ public class SecurityConfig {
                     .dispatcherTypeMatchers(DispatcherType.ERROR)
                     .permitAll()
                     .requestMatchers(
-                        "/login.html", "/login.css", "/login.js", "/auth/csrf", "/auth/register")
+                        "/login.html",
+                        "/login.css",
+                        "/login.js",
+                        "/devintel.svg",
+                        "/auth/csrf",
+                        "/auth/register")
                     .permitAll()
                     .anyRequest()
                     .authenticated())

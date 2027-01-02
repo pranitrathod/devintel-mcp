@@ -120,6 +120,9 @@ class AccountIntegrationTest {
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/login.html"));
     mvc.perform(get("/login.html")).andExpect(status().isOk());
+    mvc.perform(get("/devintel.svg"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith("image/svg+xml"));
     for (String url : new String[] {"/api/chat", "/api/incidents", "/api/schema"}) {
       mvc.perform(get(url)).andExpect(status().isUnauthorized());
     }

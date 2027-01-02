@@ -82,7 +82,7 @@ async function request(path, body, method = 'POST') {
     if (error.name === 'AbortError')
       throw Error('Request timed out. Check the service before retrying.');
     if (error instanceof TypeError)
-      throw Error('Cannot reach DevIntel. Check that Spring Boot is running and try again.');
+      throw Error('Cannot reach DevIntel. Check that the server is running and try again.');
     throw error;
   } finally {
     clearTimeout(timeout);

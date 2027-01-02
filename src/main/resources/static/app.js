@@ -219,7 +219,7 @@ function bind(id, path, display) {
     const button = form.querySelector('button');
     button.disabled = true;
     out.textContent = {
-      schema: 'Reading PostgreSQL metadata…',
+      schema: 'Reading database metadata…',
       search: 'Searching the source index…',
       query: 'Preparing a read-only query…',
     }[id];
@@ -323,7 +323,7 @@ function showIndex() {
   }
   const rows = showFiles ? info.files : showTables ? info.tables.slice().sort() : info.endpoints;
   if (!rows.length) {
-    add(out, 'p', showTables ? 'No explicit table references found.' : 'No Spring API methods found.');
+    add(out, 'p', showTables ? 'No explicit table references found.' : 'No API methods found.');
     return;
   }
   for (const item of rows) {
@@ -691,7 +691,7 @@ select('#chat').onsubmit = async (event) => {
   const heading = add(thread, 'h2', question, 'question');
   const turn = add(thread, 'article', 'Checking your question…', 'pending');
   const timer = setTimeout(() => {
-    turn.textContent = 'Still working. Local inference can take a moment.';
+    turn.textContent = 'Still working on your answer…';
   }, 8000);
   turn.scrollIntoView({ block: 'nearest' });
   try {

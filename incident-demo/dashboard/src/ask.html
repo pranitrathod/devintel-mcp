@@ -1,5 +1,5 @@
 <div class="heading"><div><small>REPOSITORY · {{graph.repository}}</small><h1>Ask DevIntel</h1>
-<p>Trace code, inspect connected tables or compare measured traffic.</p></div><span class="tagline">Java AST · {{graph.evidence.length}} declarations</span></div>
+<p>Trace code, inspect connected tables or compare measured traffic.</p></div><span class="tagline">{{graph.evidence.length}} declarations</span></div>
 <section class="question-box">
 <form (ngSubmit)="run(question)"><input name="question" aria-label="Ask about code" [(ngModel)]="question" maxlength="500" placeholder="What data is in the gateway_samples table?"><button class="primary" [disabled]="!question.trim()">Ask ↗</button></form>
 <div class="suggestions"><button class="primary" (click)="run('Show the latest 10 rows from gateway_samples')">View live rows ↗</button><button (click)="run('Show traffic by route in the last 15 minutes')">Traffic by route</button>

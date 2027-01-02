@@ -42,7 +42,7 @@ public class AccessPolicy extends OncePerRequestFilter {
             }
             res.setHeader("Cache-Control","no-store");
         }
-        if(demo && !analysis && (!read || !(path.matches("/(|index.html|[a-zA-Z0-9.-]+\\.(js|css)|actuator/health|api/ai/(code|cases|telemetry/live))")))){
+        if(demo && !analysis && (!read || !(path.equals("/devintel.svg") || path.matches("/(|index.html|[a-zA-Z0-9.-]+\\.(js|css)|actuator/health|api/ai/(code|cases|telemetry/live))")))){
             reject(res, 403, "FORBIDDEN", "This operation is not permitted.");return;
         }
         if(!read && !analysis && !path.equals("/api/ai/incidents/investigate") && !path.equals("/api/ai/chat")){

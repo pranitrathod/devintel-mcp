@@ -31,7 +31,7 @@ template: `
     </article>
     <div *ngIf="runbook as a" class="result">
       <h3>Runbook guidance ({{selectedCause}})</h3><p class="warn">{{a.citationReview}}</p><p class="answer">{{a.answer}}</p>
-      <details><summary>MCP evidence · {{a.tool}}</summary><pre>{{a.evidence}}</pre></details>
+      <details><summary>Evidence · {{a.tool}}</summary><pre>{{a.evidence}}</pre></details>
     </div>
     <p *ngIf="aiError" class="error">{{aiError}}</p>
     <h3>Evidence timeline</h3>
@@ -76,7 +76,7 @@ export class IncidentWorkspace {
   askRunbook(h:Hypothesis){
     this.aiBusy=true;this.aiError='';this.runbook=null;this.selectedCause=h.cause;
     this.http.post<Runbook>('/api/ai/chat',{question:'What runbook steps help investigate '+h.cause+'? Include evidence and verification steps.'}).subscribe({
-      next:a=>{this.runbook=a;this.aiBusy=false;},error:()=>{this.aiError='Runbook retrieval unavailable. Check MCP, indexed runbooks and Ollama. The signature investigation remains available.';this.aiBusy=false;}
+      next:a=>{this.runbook=a;this.aiBusy=false;},error:()=>{this.aiError='Runbook search is unavailable. You can still review the matching signals.';this.aiBusy=false;}
     });
   }
 }

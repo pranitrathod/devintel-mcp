@@ -23,6 +23,8 @@ class DemoTest {
         for(String path:java.util.List.of("/api/ai/lab/runs","/api/ai/chat","/api/ai/cases","/api/ai/code","/api/ai/incidents/investigate"))
             mvc.perform(post(path)).andExpect(status().isForbidden());
         mvc.perform(get("/api/ai/lab/enabled")).andExpect(status().isForbidden());
+        mvc.perform(post("/devintel.svg")).andExpect(status().isForbidden());
+        mvc.perform(get("/other.svg")).andExpect(status().isForbidden());
         mvc.perform(get("/actuator/info")).andExpect(status().isForbidden());
     }
 }
