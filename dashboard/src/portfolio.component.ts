@@ -23,7 +23,7 @@ interface RpcMessage {
   templateUrl: './portfolio.html'
 })
 export class PortfolioComponent {
-  question = 'Why is HikariCP reporting connection pool timeouts?';
+  question = 'Why are requests timing out while waiting for a database connection?';
   hits: Evidence[] = [];
   tools: string[] = [];
   trace: string[] = [];
@@ -33,12 +33,12 @@ export class PortfolioComponent {
   error = '';
   readonly endpoint = location.origin + '/mcp';
   readonly examples = [
-    'Which Java classes are used in this project?',
-    'HikariCP connection pool exhaustion',
-    'Kafka consumer lag',
+    'Which classes are used in this project?',
+    'Connection pool exhaustion',
+    'Consumer lag',
     'Duplicate event processing',
-    'MCP connection troubleshooting',
-    'RAG retrieval quality'
+    'Connection troubleshooting',
+    'Poor retrieval quality'
   ];
   private protocol = '2025-11-25';
   private session = '';
@@ -62,20 +62,25 @@ export class PortfolioComponent {
         clientInfo: { name: 'devintel-portfolio-ui', version: '0.2.0' }
       }, false) as { protocolVersion?: string };
       this.protocol = initialized.protocolVersion || '2025-11-25';
-      this.trace.push('01 · MCP initialize · ' + this.protocol);
+      this.trace.push('01 · Connected to the knowledge base');
 
       await this.rpc('notifications/initialized', {}, true);
       const listed = await this.rpc('tools/list', {}) as { tools: { name: string }[] };
-      this.tools = listed.tools.map(tool => tool.name);
-      this.trace.push('02 · tools/list · ' + this.tools.length + ' discovered');
+      const labels: Record<string, string> = {
+        search_documents: 'Search runbooks',
+        list_java_classes: 'List project classes',
+        list_documents: 'Browse runbooks'
+      };
+      this.tools = listed.tools.map(tool => labels[tool.name] ?? tool.name);
+      this.trace.push('02 · Found ' + this.tools.length + ' search tools');
       const result = await this.rpc('tools/call', {
         name: 'search_documents',
         arguments: { query: this.question.trim() }
       });
       this.hits = this.extractHits(result);
-      this.trace.push('03 · tools/call · ' + this.hits.length + ' actual sources');
-    } catch (exception) {
-      this.error = exception instanceof Error ? exception.message : 'MCP request failed';
+      this.trace.push('03 · Retrieved ' + this.hits.length + ' sources');
+    } catch {
+      this.error = 'Search is temporarily unavailable. Please try again.';
     } finally {
       this.elapsed = Math.round(performance.now() - started);
       this.busy = false;

@@ -1,24 +1,24 @@
 <header>
-  <div class="brand"><span class="logo">D</span><div><strong>devintel<span class="accent">.</span></strong><small>ENGINEERING INTELLIGENCE</small></div></div>
-  <span class="tag">PUBLIC READ-ONLY MCP LAB</span>
+  <div class="brand"><img class="logo" src="/devintel.svg" alt="" width="40" height="40"><div><strong>DevIntel</strong><small>ENGINEERING INTELLIGENCE</small></div></div>
+  <span class="tag">READ ONLY</span>
 </header>
 <main>
-  <div class="eyebrow">DEVELOPER INTELLIGENCE / LIVE PORTFOLIO</div>
+  <div class="eyebrow">INCIDENT INVESTIGATION</div>
   <h1>Find the evidence.<br><span class="accent">Resolve the incident.</span></h1>
-  <p class="intro">Explore a real Java Spring AI MCP server with eight synthetic engineering runbooks and an exact build-time Java type catalog. Every investigation below executes actual JSON-RPC tool calls.</p>
+  <p class="intro">Describe an error to find matching runbooks, or ask which classes are in this project. Each result shows where the evidence came from.</p>
   <div class="metrics">
     <article><small>PUBLIC RUNBOOKS</small><b>08</b></article>
     <article><small>TOOLS DISCOVERED</small><b>{{ tools.length }}</b></article>
-    <article><small>LAST MCP WORKFLOW</small><b>{{ attempted ? elapsed + ' ms' : '—' }}</b></article>
+    <article><small>LAST SEARCH</small><b>{{ attempted ? elapsed + ' ms' : '—' }}</b></article>
   </div>
   <div class="columns">
     <section>
-      <div class="eyebrow">01 / MCP INVESTIGATION</div>
-      <h2>Search engineering knowledge</h2>
+      <div class="eyebrow">01 / SEARCH</div>
+      <h2>Search runbooks and code</h2>
       <label for="question">Engineering question or error</label>
       <textarea id="question" [(ngModel)]="question" rows="3" maxlength="1000"></textarea>
       <div class="examples"><button class="secondary" *ngFor="let example of examples" (click)="question=example" [disabled]="busy">{{ example }}</button></div>
-      <button (click)="investigate()" [disabled]="busy || !question.trim()">{{ busy ? 'Calling MCP server…' : 'Run MCP investigation →' }}</button>
+      <button (click)="investigate()" [disabled]="busy || !question.trim()">{{ busy ? 'Searching…' : 'Search →' }}</button>
       <p *ngIf="error" class="error" role="alert">{{ error }}</p>
       <div *ngIf="attempted && !busy && !error" class="result">
         <h3>{{ hits.length }} retrieved sources</h3>
@@ -26,24 +26,25 @@
         <article class="source" *ngFor="let hit of hits">
           <div class="source-meta"><span>{{ hit.category }} · {{ hit.documentId }}</span><b>{{ hit.category === 'Source code' ? 'Exact declaration' : ((hit.similarity | number:'1.2-2') + ' cosine') }}</b></div>
           <h3>{{ hit.title }}</h3><p class="answer">{{ hit.text }}</p>
-          <a *ngIf="hit.category === 'Source code'" [href]="sourceUrl(hit)" target="_blank" rel="noopener noreferrer">Inspect Java source ↗</a>
+          <a *ngIf="hit.category === 'Source code'" [href]="sourceUrl(hit)" target="_blank" rel="noopener noreferrer">View source ↗</a>
         </article>
       </div>
     </section>
     <section>
-      <div class="eyebrow">02 / PROTOCOL INSPECTOR</div>
-      <h2>Actual tool execution</h2>
+      <div class="eyebrow">02 / ACTIVITY</div>
+      <h2>Search activity</h2>
       <div class="doc" *ngFor="let step of trace">{{ step }}</div>
-      <p *ngIf="!trace.length" class="muted">Run an investigation to inspect the protocol exchange.</p>
-      <h3>Discovered capabilities</h3>
+      <p *ngIf="!trace.length" class="muted">Start a search to see which sources DevIntel checked.</p>
+      <h3 *ngIf="tools.length">Available tools</h3>
       <div class="doc" *ngFor="let tool of tools"><code>{{ tool }}</code><span class="status ready">READ ONLY</span></div>
-      <h3>Connect an external MCP client</h3>
-      <p class="muted">Streamable HTTP · stateless · public synthetic runbooks and source metadata.</p>
-      <pre>{{ endpoint }}</pre>
-      <h3>Deployment trade-off</h3>
-      <p class="muted">This free public lab uses sparse TF-IDF vector retrieval, not neural embeddings. Generation runs in your connected AI client. The full private Docker stack implements Kafka ingestion, pgvector, neural embeddings and Ollama chat.</p>
-      <a href="https://github.com/pranitrathod/devintel-mcp/tree/iteration-2" target="_blank" rel="noopener noreferrer">Inspect full microservices architecture ↗</a>
+      <h3>Search scope</h3>
+      <p class="muted">The eight sample runbooks cover common service failures. Class searches use a snapshot of the project's source code.</p>
+      <details>
+        <summary>Connect a client</summary>
+        <p class="muted">Use this read-only endpoint to search from your own client.</p>
+        <pre>{{ endpoint }}</pre>
+      </details>
     </section>
   </div>
 </main>
-<footer>DEVINTEL / PUBLIC LAB · SPRING AI · MCP · SYNTHETIC DATA ONLY</footer>
+<footer>DEVINTEL · SAMPLE RUNBOOKS AND PUBLIC SOURCE CODE</footer>
