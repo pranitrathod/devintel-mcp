@@ -32,6 +32,10 @@ public class Target {
     this.tables = Set.copyOf(tables);
   }
 
+  public String qualifiedName() {
+    return database + "." + schema;
+  }
+
   public java.sql.Connection connect() throws java.sql.SQLException {
     String tls = Set.of("localhost", "127.0.0.1").contains(host) ? "disable" : "verify-full";
     return java.sql.DriverManager.getConnection(
@@ -41,7 +45,7 @@ public class Target {
             + port
             + "/"
             + database
-            + "?connectTimeout=4&socketTimeout=12&sslmode="
+            + "?connectTimeout=4&socketTimeout=12&logServerErrorDetail=false&sslmode="
             + tls,
         reader,
         password);

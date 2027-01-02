@@ -1,17 +1,19 @@
 package devintel.service.impl;
 
-import devintel.ai.LocalModel;
+import devintel.ai.LanguageModel;
 import devintel.entity.SourceUnit;
 import devintel.exception.Problem;
 import devintel.util.SourceFlow;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
 
 /** Prefer facts from the source. Check the citations on any model-generated explanation. */
+@Component
 final class SourceExplainer {
-  private final LocalModel model;
+  private final LanguageModel model;
 
-  SourceExplainer(LocalModel model) {
+  SourceExplainer(LanguageModel model) {
     this.model = model;
   }
 
@@ -20,7 +22,6 @@ final class SourceExplainer {
       List<SourceUnit> citations,
       List<SourceUnit> path,
       boolean walkthrough,
-      boolean hasData,
       List<String> warnings) {
     try {
       var trace =
@@ -43,8 +44,7 @@ final class SourceExplainer {
         String links = SourceFlow.controller(citations);
         if (!links.isEmpty()) result += "\n\nStatic call trace\n" + links;
       }
-      return result
-          + (!hasData ? "" : "\n\nSource evidence and query results are shown separately.");
+      return result;
     } catch (Problem e) {
       if (e.status.is5xxServerError()) warnings.add(e.getMessage());
       return SourceFlow.fallback(citations);

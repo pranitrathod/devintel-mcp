@@ -1,30 +1,43 @@
 package devintel.service;
 
-import devintel.ai.LocalModel;
+import devintel.ai.SourceEmbeddings;
 import devintel.entity.SourceUnit;
 import devintel.repository.SourceRepository;
 import devintel.util.ProjectContext;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
-/** Chat and the explorer share one snapshot. Imports replace all rows with fresh sequence IDs. */
+/** Keep one snapshot in memory and reuse it only for the same owner and revision. */
 @Component
 public class ProjectIndex {
   private final SourceRepository repository;
-  private Snapshot cached;
+  private final CurrentUser currentUser;
 
-  public ProjectIndex(SourceRepository repository) {
+  private record CachedIndex(String owner, Snapshot snapshot) {}
+
+  private volatile CachedIndex cached;
+
+  public ProjectIndex(SourceRepository repository, CurrentUser currentUser) {
+    this.currentUser = currentUser;
     this.repository = repository;
   }
 
-  public synchronized Snapshot snapshot() {
-    if (cached == null || cached.project().revision != repository.revision()) {
-      var units = List.copyOf(repository.findAll());
-      var declarations = units.stream().filter(unit -> !unit.textSource()).toList();
-      boolean hasVectors = declarations.stream().anyMatch(unit -> unit.embedding != null);
-      cached = new Snapshot(units, new ProjectContext(units), declarations, hasVectors);
+  public Snapshot snapshot() {
+    String owner = currentUser.username();
+    var current = cached;
+    if (current != null
+        && owner.equals(current.owner())
+        && current.snapshot().project().revision == repository.revision(owner)) {
+      return current.snapshot();
     }
-    return cached;
+
+    var units = List.copyOf(repository.findByOwnerOrderById(owner));
+    var declarations = units.stream().filter(unit -> !unit.textSource()).toList();
+    boolean hasVectors = declarations.stream().anyMatch(unit -> unit.embedding != null);
+    var snapshot = new Snapshot(units, new ProjectContext(units), declarations, hasVectors);
+    // Publish the owner and data together. A concurrent reader must get its own local snapshot.
+    cached = new CachedIndex(owner, snapshot);
+    return snapshot;
   }
 
   public record Snapshot(
@@ -32,7 +45,7 @@ public class ProjectIndex {
       ProjectContext project,
       List<SourceUnit> declarations,
       boolean hasVectors) {
-    public float[] queryVector(LocalModel model, String question) {
+    public float[] queryVector(SourceEmbeddings model, String question) {
       return hasVectors ? model.embed(question) : null;
     }
   }

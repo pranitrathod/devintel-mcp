@@ -1,12 +1,14 @@
 package devintel.controller;
 
 import devintel.dto.request.Question;
+import devintel.dto.request.SourcePath;
 import devintel.dto.response.Answer;
-import devintel.entity.SourceUnit;
+import devintel.dto.response.ImportResult;
+import devintel.dto.response.SourceExcerpt;
 import devintel.exception.Problem;
+import devintel.service.SourceSearch;
 import devintel.service.SourceService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
 import java.io.IOException;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
@@ -15,41 +17,41 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/source")
 public class SourceController {
-  private final SourceService service;
+  private final SourceService imports;
+  private final SourceSearch search;
 
-  public SourceController(SourceService service) {
-    this.service = service;
+  public SourceController(SourceService imports, SourceSearch search) {
+    this.imports = imports;
+    this.search = search;
   }
 
-  public record ImportRequest(@NotBlank @Size(max = 1000) String path) {}
-
   @PostMapping("/import")
-  public SourceService.ImportResult index(@Valid @RequestBody ImportRequest request) {
-    return service.index(request.path());
+  public ImportResult index(@Valid @RequestBody SourcePath request) {
+    return imports.index(request.path());
   }
 
   @PostMapping(value = "/import/zip", consumes = "multipart/form-data")
-  public SourceService.ImportResult upload(@RequestParam("file") MultipartFile file) {
+  public ImportResult upload(@RequestParam("file") MultipartFile file) {
     if (file.isEmpty()) throw new Problem("Select a non-empty ZIP.");
     try (var input = file.getInputStream()) {
-      return service.indexZip(input);
+      return imports.indexZip(input);
     } catch (IOException e) {
       throw new Problem("Cannot read the uploaded ZIP.");
     }
   }
 
   @PostMapping("/file")
-  public List<SourceUnit> file(@Valid @RequestBody ImportRequest request) {
-    return service.file(request.path());
+  public List<SourceExcerpt> file(@Valid @RequestBody SourcePath request) {
+    return search.file(request.path());
   }
 
   @PostMapping("/search")
-  public List<SourceUnit> search(@Valid @RequestBody Question q) {
-    return service.search(q.question());
+  public List<SourceExcerpt> search(@Valid @RequestBody Question q) {
+    return search.search(q.question());
   }
 
   @PostMapping("/ask")
   public Answer ask(@Valid @RequestBody Question q) {
-    return service.answer(q.question());
+    return search.answer(q.question());
   }
 }

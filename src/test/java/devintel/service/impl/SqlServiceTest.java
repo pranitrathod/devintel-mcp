@@ -3,7 +3,7 @@ package devintel.service.impl;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import devintel.ai.LocalModel;
+import devintel.ai.LanguageModel;
 import devintel.dao.AssetDao;
 import devintel.dto.response.Catalog;
 import devintel.dto.response.QueryResult;
@@ -15,7 +15,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.ai.chat.client.ChatClient;
 
 class SqlServiceTest {
   private final Catalog.Table assets =
@@ -47,25 +46,52 @@ class SqlServiceTest {
         }
       };
 
-  private final LocalModel model =
-      new LocalModel(
-          ChatClient.builder(
-              prompt -> {
-                throw new AssertionError("Unexpected chat call");
-              }),
-          new ObjectMapper(),
-          "test",
-          null,
-          false) {
+  private final LanguageModel model =
+      new LanguageModel() {
         @Override
         public String ask(String instructions, String question) {
           assertNotNull(modelResponse, "This question should work without Ollama");
           return modelResponse;
         }
+
+        @Override
+        public Explanation explain(String instructions, String question, int excerptCount) {
+          throw new AssertionError("SQL planning should never explain source excerpts");
+        }
       };
 
   private final SqlServiceImpl service =
-      new SqlServiceImpl(model, database, new SqlCompiler(), new ObjectMapper());
+      new SqlServiceImpl(new QueryPlanner(model, new ObjectMapper()), database, new SqlCompiler());
+
+  @Test
+  void explicitJoinUsesTheDeclaredForeignKeyWithoutCallingOllama() {
+    var orders =
+        new Catalog.Table(
+            "TABLE",
+            Map.of("order_id", "int8", "customer_id", "int8"),
+            List.of("order_id"),
+            List.of());
+    var customers =
+        new Catalog.Table(
+            "TABLE",
+            Map.of("customer_id", "int8", "name", "text"),
+            List.of("customer_id"),
+            List.of());
+    var tables = Map.of("orders", orders, "customers", customers);
+    var link = new Catalog.Link("orders", "customer_id", "customers", "customer_id");
+    var schema = new Catalog("sales", tables, List.of(link));
+    String question = "Join orders with customers for order_id 42. Show name and orders.order_id";
+    var result = service.query(question, schema);
+    assertEquals(Map.of("p0", 42L), result.parameters());
+    assertTrue(result.sql().contains("INNER JOIN"));
+    assertTrue(result.sql().contains("customers__name"));
+    assertThrows(
+        Problem.class, () -> service.query(question, new Catalog("sales", tables, List.of())));
+    assertThrows(
+        Problem.class,
+        () -> service.query("Join orders with customers for customer_id 42", schema));
+    assertEquals(1, executions);
+  }
 
   @Test
   void rejectsWritesBeforeConnecting() {

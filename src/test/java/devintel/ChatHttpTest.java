@@ -18,11 +18,11 @@ class ChatHttpTest {
   private final URI endpoint =
       URI.create("http://127.0.0.1:" + Integer.getInteger("interviewPort", 8080) + "/api/chat");
 
-  private HttpClient session() {
-    return HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+  private InterviewSession session() throws Exception {
+    return new InterviewSession(endpoint);
   }
 
-  private JsonNode ask(HttpClient client, String question, int status) throws Exception {
+  private JsonNode ask(InterviewSession client, String question, int status) throws Exception {
     var request =
         HttpRequest.newBuilder(endpoint)
             .timeout(Duration.ofSeconds(30))
@@ -31,7 +31,7 @@ class ChatHttpTest {
                 HttpRequest.BodyPublishers.ofString(
                     json.writeValueAsString(Map.of("question", question))))
             .build();
-    var result = client.send(request, HttpResponse.BodyHandlers.ofString());
+    var result = client.send(request);
     assertEquals(status, result.statusCode(), question);
     var body = json.readTree(result.body());
     if (status >= 400) {
@@ -114,7 +114,7 @@ class ChatHttpTest {
               .POST(HttpRequest.BodyPublishers.ofString("sensitive input"))
               .build();
       for (var check : Map.of(missing, 404, wrongMethod, 405, wrongType, 415).entrySet()) {
-        var result = client.send(check.getKey(), HttpResponse.BodyHandlers.ofString());
+        var result = client.send(check.getKey());
         assertEquals(check.getValue(), result.statusCode());
         assertFalse(result.body().contains("sensitive input"));
         assertFalse(result.body().contains("java.lang"));

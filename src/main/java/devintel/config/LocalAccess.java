@@ -4,11 +4,14 @@ import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.Set;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-// Keep the single-user workspace accessible only through its local host names.
+// Keep the workspace accessible only through its local host names.
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class LocalAccess extends OncePerRequestFilter {
   @Override
   protected void doFilterInternal(

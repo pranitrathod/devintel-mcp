@@ -1,10 +1,8 @@
 package devintel.service;
 
-import devintel.dto.response.ChatReply;
-import jakarta.servlet.http.HttpSession;
+import devintel.domain.ChatTurn;
+import devintel.domain.ConversationTopic;
 
 public interface ProjectChat {
-  devintel.dto.response.Workspace workspace();
-
-  ChatReply ask(String question, HttpSession session);
+  ChatTurn ask(String question, ConversationTopic previous);
 }

@@ -20,8 +20,8 @@ How are duplicate tickets prevented?	@RetrySafeTicketCreator.create
 What happens if I retry a ticket?	@RetrySafeTicketCreator.create
 Why does TicketController.assign use X-User-Id?	TICKET_ASSIGNED
 Explain ticket creation	@TicketServiceImpl.create
-Who calls RetrySafeTicketCreator.create?	@PortfolioController.create
-Explain PortfolioController.create	@RetrySafeTicketCreator.create
+Who calls RetrySafeTicketCreator.create?	@SupportTicketController.create
+Explain SupportTicketController.create	@RetrySafeTicketCreator.create
 Show me the APIs	@TicketController.create
 
 What happens in FakeRefundController.process?	!
