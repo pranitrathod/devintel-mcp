@@ -1,0 +1,136 @@
+:root {
+  color-scheme: dark;
+  font:
+    15px/1.5 'Segoe UI',
+    system-ui,
+    sans-serif;
+  --accent: #64e9ca;
+  --muted: #a7b4c5;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 36px 18px;
+  color: #f4f7fb;
+  background: radial-gradient(ellipse at 50% 0%, #14343280, transparent 60%), #090d12;
+}
+main {
+  width: min(100%, 420px);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.8px;
+  margin-bottom: 30px;
+}
+.brand svg {
+  width: 36px;
+}
+section {
+  background: #131921;
+  border: 1px solid #29343e;
+  border-radius: 20px;
+  box-shadow: 0 22px 60px #0004;
+  padding: clamp(22px, 5vw, 36px);
+}
+h1 {
+  font-size: clamp(21px, 5vw, 24px);
+  line-height: 1.25;
+  margin: 0 0 28px;
+  letter-spacing: -0.7px;
+  font-weight: 600;
+}
+label {
+  display: block;
+  font-weight: 500;
+  font-size: 14px;
+  margin: 20px 0 8px;
+}
+input,
+button {
+  font: inherit;
+}
+input {
+  width: 100%;
+  padding: 12px 14px;
+  background: #0c1118;
+  color: inherit;
+  border: 1px solid #354252;
+  border-radius: 10px;
+}
+input:focus {
+  border-color: var(--accent);
+  outline: 3px solid #64e9ca20;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  padding: 2px;
+  font-weight: 600;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+button:hover {
+  text-decoration: underline;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.password {
+  position: relative;
+}
+#password {
+  padding-right: 66px;
+}
+#reveal {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 13px;
+}
+#submit {
+  display: block;
+  width: 100%;
+  padding: 13px;
+  margin-top: 28px;
+  background: var(--accent);
+  color: #062b26;
+  border-radius: 10px;
+}
+#submit:hover {
+  text-decoration: none;
+  background: #87f4d9;
+}
+#message {
+  font-size: 14px;
+  color: #ffaca6;
+  margin: 16px 0 0;
+}
+small:not([hidden]) {
+  display: block;
+  color: var(--muted);
+  margin-top: 7px;
+}
+footer {
+  margin-top: 22px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}

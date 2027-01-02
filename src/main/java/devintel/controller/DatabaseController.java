@@ -1,0 +1,27 @@
+package devintel.controller;
+
+import devintel.dto.request.Question;
+import devintel.dto.response.*;
+import devintel.service.SqlService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api")
+public class DatabaseController {
+  private final SqlService service;
+
+  public DatabaseController(SqlService service) {
+    this.service = service;
+  }
+
+  @GetMapping("/schema")
+  public Catalog schema() {
+    return service.catalog();
+  }
+
+  @PostMapping("/query")
+  public QueryResult query(@Valid @RequestBody Question request) {
+    return service.query(request.question());
+  }
+}

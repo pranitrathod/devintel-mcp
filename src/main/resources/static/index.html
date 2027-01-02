@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevIntel · Ask DevIntel</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="session.js"></script>
+<script defer src="app.js"></script>
+<script defer src="monitor.js"></script>
+</head>
+<body>
+<div id="shade" hidden></div>
+<aside id="rail">
+  <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="#56edcc" d="m17 1 16 8-16 8L1 9Z"/><path fill="#29bdaa" d="m1 13 16 8 16-8v5l-16 8-16-8Z"/><path fill="#207f80" d="m1 22 16 8 16-8v4l-16 8-16-8Z"/></svg><div class="brandText">DevIntel<small>Developed for Developers</small></div><button class="icon" id="collapse" aria-label="Close sidebar" data-icon="panel"></button></div>
+  <button id="clear" class="secondary" data-icon="plus">New question<kbd>Ctrl K</kbd></button>
+  <div class="railScroll">
+  <h2>Project</h2>
+  <button id="active" class="project" data-import><span class="tile" data-icon="folder"></span><span class="projectLabel"><b id="projectName">Source index</b><small id="status">Checking index…</small></span><span data-icon="swap"></span></button>
+  <button class="link" data-import data-icon="folderPlus">Import project</button>
+  <h2>Workspace</h2>
+  <nav aria-label="Tools">
+    <button data-view="ask" data-icon="chat" aria-current="page">Ask DevIntel</button>
+    <button data-view="incidents" data-icon="pulse">Incident monitor</button>
+    <button data-view="source" data-icon="code">Source explorer</button>
+    <button data-view="database" data-icon="database">Database explorer</button>
+    <button data-view="sql" data-icon="terminal">SQL workspace</button>
+  </nav>
+  <div id="recent" hidden><h2>Recent questions</h2><div id="history"></div></div>
+  </div>
+  <div class="railEnd">
+    <button class="link" id="help" data-icon="help">Quick guide</button>
+    <div class="account">
+      <span class="tile" id="avatar" aria-hidden="true">?</span>
+      <div><b id="displayName">Account</b></div>
+      <button type="button" id="logout">Sign out</button>
+    </div>
+    <div class="credit">Developed by <strong>Pranit Rathod</strong></div>
+  </div>
+</aside>
+<main>
+  <header>
+    <button class="icon" id="menu" aria-label="Open sidebar" data-icon="panel"></button>
+    <span data-icon="layers" class="crumb"></span><span class="crumb">Workspace</span><span class="crumb divider">/</span><b id="page">Ask DevIntel</b>
+    <button class="icon" id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
+  </header>
+  <section id="ask">
+    <button id="switchMode" aria-expanded="false" aria-controls="overview" data-icon="panel">
+      <span>Project index</span><span id="checkSummary">Service checks</span><span data-icon="down"></span>
+    </button>
+    <div id="welcome">
+      <div class="projectIntro">
+        <span class="projectMark" data-icon="branch"></span>
+        <div><h1 id="projectTitle">Project workspace</h1><p id="askHint">Reading source index…</p></div>
+      </div>
+      <button class="secondary" data-import data-icon="folderPlus" id="switchProject">Import project</button>
+    </div>
+    <div id="conversation" aria-live="polite"></div>
+    <div id="composer">
+      <form id="chat">
+        <textarea rows="1" name="question" maxlength="1000" aria-label="Ask DevIntel" placeholder="Ask about a method, trace a request or look up a record…" required></textarea>
+        <div class="tools">
+
+          <button id="scope" data-icon="folder" type="button" data-import><span id="scopeName">Choose project</span><span data-icon="down"></span></button>
+          <span class="local" data-icon="chip">Local inference</span>
+          <button class="primary" id="send" type="submit" data-icon="arrow">Ask DevIntel</button>
+        </div>
+      </form>
+      <div id="suggestions"></div>
+    </div>
+    <div id="overview" role="region" aria-label="Project index and service checks">
+      <div class="deskPanel" id="codePanel">
+        <div class="panelHead"><h3 data-icon="code">Project index</h3><button data-open="source">Explore source <span data-icon="arrow"></span></button></div>
+        <div class="indexBar">
+          <div id="indexTabs" role="group" aria-label="Project index">
+            <button id="apiList" aria-pressed="true">APIs <span>0</span></button>
+            <button id="fileList" aria-pressed="false">Files <span>0</span></button>
+            <button id="tableList" aria-pressed="false">Tables <span>0</span></button>
+          </div>
+          <label data-icon="search"><input type="search" id="filterIndex" placeholder="Filter" aria-label="Filter the project index"></label>
+        </div>
+        <div id="indexRows"></div>
+      </div>
+      <div class="deskPanel" id="servicePanel">
+        <div class="panelHead"><h3 data-icon="pulse">Service checks</h3></div>
+        <div id="monitorLabel">Checking status…</div>
+        <div id="serviceRows"></div>
+        <div class="panelFoot"><button data-open="incidents"><span id="monitorLink">View incident log</span> <span data-icon="arrow"></span></button></div>
+      </div>
+    </div>
+  </section>
+  <section class="tool" id="incidents" hidden>
+    <div class="monitorMode">Checking monitor configuration…</div>
+    <h1>Incident monitor</h1>
+    <p></p>
+    <div class="monitorActions">
+      <button id="recover" hidden class="primary" data-icon="play">Retry with valid inputs</button>
+      <button id="reproduce" hidden class="secondary" data-icon="refresh">Run failure scenario</button>
+      <button id="investigate" disabled class="secondary" data-icon="chat">Investigate failures</button>
+    </div>
+    <p id="checkTime" role="status"></p>
+    <div id="checks"></div>
+    <h3 id="analysisHeading">Findings</h3>
+    <div id="findings"></div>
+    <div class="logBar">
+      <h3>Event log</h3>
+      <label><input type="checkbox" id="failuresOnly" disabled> Failures only</label>
+      <button id="downloadLog" class="secondary" data-icon="download" disabled>Download log</button>
+    </div>
+    <p class="logNote"><span id="eventCount"></span> · State changes only · Latest first · Cleared on restart</p>
+    <div id="events"></div>
+  </section>
+  <section id="source" class="tool" hidden>
+    <span class="tile" data-icon="code"></span><h1>Source explorer</h1>
+    <p>Search source files, text, Java methods, endpoints and table references.</p>
+    <button class="secondary" data-import data-icon="folderPlus">Import project</button>
+    <form id="search"><input name="question" maxlength="1000" aria-label="Search source" placeholder="Search for a method, class or table" required><button class="primary" data-icon="search">Search</button></form>
+    <article></article>
+  </section>
+  <section id="database" class="tool" hidden>
+    <span class="tile" data-icon="database"></span><h1>Database explorer</h1>
+    <p>Inspect tables, views, keys and indexes available to the configured reader.</p>
+    <p class="dbTarget">Database and schema <code id="target">Loading…</code></p>
+    <form id="schema"><button class="primary" data-icon="refresh">Connect &amp; refresh</button></form><article></article>
+  </section>
+  <section id="sql" class="tool" hidden>
+    <span class="tile" data-icon="terminal"></span><h1>SQL workspace</h1>
+    <p>Read-only queries return up to 100 rows. Previews are never executed.</p>
+    <form id="query"><textarea name="question" maxlength="1000" aria-label="Data question" required placeholder="Describe the records you need…"></textarea><button class="primary" data-icon="play">Generate &amp; run</button></form>
+    <div id="assetExamples" hidden><h3>Asset query examples</h3><div id="examples"></div></div><article></article>
+  </section>
+</main>
+<dialog id="filePreview" aria-labelledby="fileName">
+  <button class="icon close" data-icon="close" aria-label="Close"></button>
+  <h3 id="fileName"></h3>
+  <p>Indexed excerpts · expand to inspect source lines</p>
+  <div id="fileExcerpts"></div>
+  <button id="askFile" class="primary" data-icon="chat">Ask about this file</button>
+</dialog>
+<dialog id="importer" aria-labelledby="import-title">
+  <button class="icon close" data-icon="close" aria-label="Close"></button>
+  <h3 id="import-title">Import project</h3>
+  <p>Import approved source only. A successful import replaces your current project and clears this chat.</p>
+  <form id="project">
+    <label for="location">GitHub URL or local folder</label>
+    <input id="location" name="path" maxlength="1000" placeholder="https://github.com/owner/repository">
+    <button type="button" class="link" id="fixture" data-icon="code">Select bundled order example</button>
+    <label for="archive">Or upload a ZIP from your computer</label>
+    <input type="file" id="archive" accept=".zip,application/zip">
+    <p class="importHint">GitHub → Code → Download ZIP. Up to 50 MB. Java, HTML, CSS, scripts and other UTF-8 source files are indexed locally. Remove credentials before importing.</p>
+    <div role="status" id="importStatus"></div>
+    <button class="primary" data-icon="upload">Import project</button>
+  </form>
+</dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <button class="icon close" data-icon="close" aria-label="Close"></button>
+  <h3 id="guide-title">Quick guide</h3>
+  <p>Ask “How was DevIntel built?” to see this build’s architecture and source references. Use “Code: …” for questions about the imported project.</p>
+  <p>Service checks use local endpoints configured at startup. To monitor a running app, set MONITOR_ENDPOINTS before starting DevIntel, for example Orders=http://127.0.0.1:8081/actuator/health. Use “General: …” for a local model answer without project context.</p>
+  <p>Import a project, then ask about code or data in the same message. The database connection comes from your server settings. Importing a repository leaves it unchanged.</p>
+  <p>With the supplied asset data, import the bundled order example and ask “Explain OrderDao.lookup and show rm_asset_master where asset_id = 100245”.</p>
+  <p>Use Enter to send, Shift + Enter for a new line and Ctrl + K for a new chat. Recent questions stay in this tab until you clear the chat or reload.</p>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
