@@ -55,7 +55,7 @@ export class TrafficLab {
           409:'That run already used a different burst size. Start a new run.',
           429:'Another run is active. Wait for it to finish and retry.',
           502:'A complete trace was unavailable. Check the three lab services.',
-          503:'Storage unavailable. Check Redis and retry the same run.'
+          503:'Storage is unavailable. Retry the same run in a moment.'
         };
         if(e.status===409)this.retryKey='';
         this.error=messages[e.status]||'Run interrupted. Retry to retrieve any completed result.';

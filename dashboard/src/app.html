@@ -1,6 +1,13 @@
 <div class="shell" [class.light]="light">
+<header>
+  <div class="brand"><img src="/devintel.svg" alt="" width="34" height="34">DevIntel</div>
+  <span class="breadcrumb">Workspace <span class="slash">/</span> <strong>{{page}}</strong></span>
+  <div class="tools">
+  @if(!demo){<input type="password" placeholder="Analyst token" aria-label="Analyst token" [(ngModel)]="token">}
+  <a href="https://github.com/pranitrathod/devintel-mcp/tree/feature/incident-intelligence" target="_blank" rel="noopener">View source ↗</a>
+  <button class="theme" (click)="light=!light" aria-label="Toggle theme">{{light?'☾':'☼'}}</button></div>
+</header>
 <aside>
-  <div class="brand"><svg viewBox="0 0 32 32"><path d="M4 6h12a10 10 0 1 1 0 20H4l6-10z" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="17" cy="16" r="3"/></svg> DevIntel <small>2.0</small></div>
   <nav>
     <button [class.active]="page==='Live traffic'" (click)="go('Live traffic')"><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM6 15l4-6 4 5 4-6"/></svg>Live traffic</button>
     <button [class.active]="page==='Incidents'" (click)="go('Incidents')"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Incidents</button>
@@ -15,22 +22,17 @@
     @for(v of views;track v.incident.id){
       <button (click)="select(v.incident.id);go('Incidents')" [class.chosen]="current.id===v.incident.id">
         <span><i [class.ok]="!v.incident.triggers.length"></i>{{v.incident.id.slice(0,12)}}</span>
-        <em>{{v.incident.investigation.hypotheses.at(0)?.cause||'Telemetry window'}}</em>
+        <em>{{displayLabel(v.incident, v.incident.investigation.hypotheses.at(0)?.cause)||'Telemetry window'}}</em>
       </button>
     }
   </div>
   <div class="owner"><b>PR</b><div>Pranit Rathod<em>Developer</em></div></div>
 </aside>
 <div class="body">
-<header><span>Workspace <span class="slash">/</span> <strong>{{page}}</strong></span><div class="tools">
-  @if(!demo){<input type="password" placeholder="Analyst token" aria-label="Analyst token" [(ngModel)]="token">}
-  <a href="https://github.com/pranitrathod/devintel-mcp/tree/feature/incident-intelligence" target="_blank" rel="noopener">GitHub ↗</a>
-  <button class="theme" (click)="light=!light" aria-label="Toggle theme">{{light?'☾':'☼'}}</button></div>
-</header>
 <main>
 @if(page==='Traffic lab'){
   @if(labEnabled){<traffic-lab [token]="token" (completed)="reload()" (analytics)="askAbout($event)" (investigate)="go('Incidents');reload($event)"/>}
-  @else{<p>Traffic lab requires the local Compose lab profile.</p>}
+  @else{<p>Traffic lab is available in the local workspace.</p>}
 }
 @if(page==='Live traffic'){<live-telemetry (navigate)="go($event)"/>}
 @if(page==='Service health'){<health-replay [demo]="demo" (investigate)="select('INC-1042');go('Incidents')"/>}
@@ -55,16 +57,16 @@
   <svg [attr.viewBox]="'0 0 '+map.width+' '+map.height" [style.min-width.px]="map.width*.75" [style.min-height.px]="map.height*.76">
     @for(edge of map.edges;track $index){<path [attr.d]="edge.d" [class.hot]="edge.hot"/>}
     @for(node of map.nodes;track node.name){
-      <g role="button" tabindex="0" [attr.aria-label]="node.name" [attr.transform]="'translate('+node.x+','+node.y+')'" [class.risk]="current.exposed.includes(node.name)" [class.picked]="node.name===selected"
+      <g role="button" tabindex="0" [attr.aria-label]="displayLabel(current, node.name)" [attr.transform]="'translate('+node.x+','+node.y+')'" [class.risk]="current.exposed.includes(node.name)" [class.picked]="node.name===selected"
          (click)="selected=selected===node.name?'':node.name;focus=[]" (keydown.enter)="selected=node.name;focus=[]">
-        <title>{{node.name}} · Filter timeline</title>
+        <title>{{displayLabel(current, node.name)}} · Filter timeline</title>
         <rect x="-70" y="-23" width="140" height="46" rx="10"/>
         <circle cx="-51" cy="0" r="5"/>
-        <text x="8" y="5" text-anchor="middle">{{node.name.slice(0,12)}}</text>
+        <text x="8" y="5" text-anchor="middle">{{displayLabel(current, node.name).slice(0,12)}}</text>
       </g>
     }
   </svg></div>
-  <div class="legend"><span><i></i>At risk</span><span><i class="ok"></i>No trigger</span><span>{{selected||'Select a service to filter'}}</span></div>
+  <div class="legend"><span><i></i>At risk</span><span><i class="ok"></i>No trigger</span><span>{{displayLabel(current, selected)||'Select a service to filter'}}</span></div>
 </section>
 <section class="chart"><div class="row"><h2>p95 latency</h2><span class="muted">{{point<0?'Peak':(current.latency[point].time|date:'HH:mm:ss':'UTC')}}</span></div>
 @if(current.latency.length){
@@ -93,7 +95,7 @@
 </section>
 <section><div class="row"><h2>Root cause hypotheses</h2><small>RULES</small></div>
   @for(h of current.investigation.hypotheses;track h.cause){
-    <article><strong><span class="rank">0{{$index+1}}</span>{{h.cause}}</strong>
+    <article><strong><span class="rank">0{{$index+1}}</span>{{displayLabel(current, h.cause)}}</strong>
       <p>{{h.nextCheck}}</p>
       <button class="link" (click)="focus=h.evidenceIds;selected=''">{{h.signalTypes}} signal types · Show evidence →</button>
     </article>
@@ -118,7 +120,7 @@
       @if(omitted===trial.omitted){
         <article class="trial"><strong>{{current.severity}} → {{trial.severity}}</strong>
         <p>Services at risk · {{current.exposed.length}} → {{trial.affected}}</p>
-        <p>Leading match · {{trial.lead}}</p>
+        <p>Leading match · {{displayLabel(current, trial.lead)}}</p>
         A missing alert can indicate lost visibility. It does not prove recovery.</article>
       }
     }
@@ -132,7 +134,7 @@
 </section>}
 }
 @if(page==='Code explorer'){
-  <div class="heading"><div><small>JAVA AST · {{graph?.repository}}</small><h1>Code explorer</h1></div>
+  <div class="heading"><div><small>SOURCE · {{graph?.repository}}</small><h1>Code explorer</h1></div>
   @if(!demo){<div class="tools"><input placeholder="owner/repository" [(ngModel)]="repo"><button class="primary" (click)="loadCode(true)" [disabled]="busy">Index GitHub</button></div>}</div>
   <p class="error">{{error}}</p>
   @if(graph){<div class="explorer">
@@ -150,7 +152,7 @@
 }
 @if(page==='Investigate'){<incident-workspace [demo]="demo"/>}
 @if(page==='Knowledge'){
-<div class="metrics"><article><small>DOCUMENTS</small><b>{{docs.length}}</b></article><article><small>INDEXED & READY</small><b>{{ready}}</b></article><article><small>TRANSPORT</small><b class="transport">MCP / HTTP</b></article></div>
-<div class="columns"><section><div class="eyebrow">01 / AI INVESTIGATION</div><h2>Ask your knowledge base</h2><label for="question">Engineering question</label><textarea id="question" [(ngModel)]="question" rows="3" maxlength="2000"></textarea><button (click)="ask()" [disabled]="busy||!question.trim()">{{busy?'Investigating…':'Investigate with AI →'}}</button><p *ngIf="error" class="error">{{error}}</p><div *ngIf="answer as a" class="result"><div class="eyebrow">MCP TOOL: {{a.tool}}</div><h3>Investigation</h3><p class="warn">{{a.citationReview}}</p><p class="answer">{{a.answer}}</p><details><summary>Retrieved runbook chunks</summary><pre>{{a.evidence}}</pre></details></div></section>
+<div class="metrics"><article><small>DOCUMENTS</small><b>{{docs.length}}</b></article><article><small>INDEXED & READY</small><b>{{ready}}</b></article><article><small>NOT READY</small><b>{{docs.length-ready}}</b></article></div>
+<div class="columns"><section><div class="eyebrow">01 / AI INVESTIGATION</div><h2>Ask your knowledge base</h2><label for="question">Engineering question</label><textarea id="question" [(ngModel)]="question" rows="3" maxlength="2000"></textarea><button (click)="ask()" [disabled]="busy||!question.trim()">{{busy?'Investigating…':'Investigate with AI →'}}</button><p *ngIf="error" class="error">{{error}}</p><div *ngIf="answer as a" class="result"><div class="eyebrow">SOURCE · {{a.tool}}</div><h3>Investigation</h3><p class="warn">{{a.citationReview}}</p><p class="answer">{{a.answer}}</p><details><summary>Retrieved runbook chunks</summary><pre>{{a.evidence}}</pre></details></div></section>
 <section><div class="eyebrow">02 / KNOWLEDGE BASE</div><h2>Ingest a runbook</h2><label for="title">Document title</label><input id="title" [(ngModel)]="title" maxlength="200" placeholder="Database connection pool runbook"><label for="body">Document text</label><textarea id="body" [(ngModel)]="body" rows="6" maxlength="50000" placeholder="Paste technical documentation or incident notes…"></textarea><button class="secondary" (click)="upload()" [disabled]="uploading||!title.trim()||!body.trim()">{{uploading?'Submitting…':'Queue for indexing'}}</button><h3>Document inventory</h3><p *ngIf="!docs.length" class="muted">No documents yet. Upload a runbook to begin.</p><div class="doc" *ngFor="let d of docs"><span>{{d.title}}</span><span class="status" [class.ready]="d.status==='READY'">{{d.status}}</span></div></section></div>
 }</main></div></div>

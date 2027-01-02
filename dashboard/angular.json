@@ -12,6 +12,7 @@
             "browser": "src/main.ts",
             "optimization": {"scripts":true,"styles":{"minify":true,"inlineCritical":false}},
             "index": "src/index.html",
+            "assets": [{"glob": "devintel.svg", "input": "public", "output": "/"}],
             "tsConfig": "tsconfig.json",
             "outputPath": "dist/dashboard",
             "polyfills": [
