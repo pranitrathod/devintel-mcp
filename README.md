@@ -4,6 +4,8 @@
 
 The local workspace supports account sign-in, project imports and read-only database queries. The public demo runs separately with sample incidents and restricted access. It has no connection to your local files or databases.
 
+[Search sample runbooks](https://devintel-mcp-portfolio.onrender.com) or [run the portfolio demo locally](portfolio-demo/PORTFOLIO.md). The portfolio demo has its own build. Run its commands from `portfolio-demo/`.
+
 ## What is DevIntel for?
 
 DevIntel helps developers understand an unfamiliar project. You can ask how a feature works, look up database records and check which services are failing from one browser window.
