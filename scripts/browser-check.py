@@ -51,6 +51,35 @@ with sync_playwright() as pw:
     assert 'SELECT' in page.locator('.dbrow').first.inner_text()
     page.get_by_text('Trace POST /api/knowledge/search',exact=True).click()
     assert page.locator('.dbrow').count()==2
+    prompt = page.get_by_label("Ask about code")
+    page.get_by_text("Traffic by route",exact=True).click()
+    page.get_by_role("columnheader",name="failure_pct").wait_for()
+    page.get_by_text("Update every 15 seconds",exact=True).click()
+    with page.expect_response("**/api/ai/tables/ask",timeout=22000) as update:
+        page.get_by_text("Pause live updates",exact=True).wait_for()
+    assert update.value.status==200
+    page.get_by_text("Pause live updates",exact=True).click()
+    page.get_by_text("Connected tables",exact=True).click()
+    page.get_by_text("gateway_samples ↗",exact=True).click()
+    page.get_by_role("columnheader",name="elapsed_us").wait_for()
+    prompt.fill("What are the data in gateway_samples table?")
+    prompt.press("Enter")
+    results = page.get_by_role("table",name="Database results")
+    results.locator("tbody tr").first.wait_for()
+    assert "elapsed_us" in results.inner_text()
+    prompt.fill("Show 2 rows from gateway_samples")
+    prompt.press("Enter")
+    page.get_by_text("Showing 2 rows",exact=False).wait_for()
+    assert results.locator("tbody tr").count()==2
+    page.set_viewport_size({"width":390,"height":844})
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    page.set_viewport_size({"width":1440,"height":990})
+    for question, error in [("What are the data in xyz table?", "No matching table"),
+                            ("Show rows from documents", "requires the local stack")]:
+        prompt.fill(question)
+        prompt.press("Enter")
+        page.get_by_role("alert").filter(has_text=error).wait_for()
+        assert results.count()==0
     page.get_by_role('button',name='Health replay',exact=True).click()
     assert page.locator('.healthCards .Failing').count()==1
     page.get_by_text('10 PM · Baseline').click()

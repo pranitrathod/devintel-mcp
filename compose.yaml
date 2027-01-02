@@ -38,6 +38,7 @@ services:
     build: {context: ., dockerfile: knowledge-service/Dockerfile}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/devintel
+      DEVINTEL_TOKEN: ${DEVINTEL_TOKEN:-}
       KAFKA_BOOTSTRAP: kafka:9092
       OLLAMA_URL: http://host.docker.internal:11434
     extra_hosts: ["host.docker.internal:host-gateway"]
@@ -59,6 +60,12 @@ services:
     build: {context: ., dockerfile: ai-gateway/Dockerfile}
     environment:
       MCP_URL: http://mcp-server:8082
+      REPORTS_URL: ${REPORTS_URL:-}
+      REPORTS_USER: ${REPORTS_USER:-}
+      REPORTS_PASSWORD: ${REPORTS_PASSWORD:-}
+      REPORTS_VIEWS: ${REPORTS_VIEWS:-}
+      ANALYTICS_ZONE: ${ANALYTICS_ZONE:-Asia/Kolkata}
+      KNOWLEDGE_URL: http://knowledge-service:8081
       SPRING_DATA_REDIS_HOST: redis
       DEVINTEL_TOKEN: ${DEVINTEL_TOKEN:-}
       MANAGEMENT_TRACING_ENABLED: ${TRACING_ENABLED:-false}

@@ -117,7 +117,10 @@ public class CaseServiceImpl implements CaseService {
             .map(event -> "#" + event.id() + " " + event.time() + " " + event.service()
                 + " " + event.message().substring(0, Math.min(110, event.message().length())))
             .toList();
-        String question = "Draft an RCA for " + id
+        String context = id.startsWith("LAB-")
+            ? "This was synthetic load on local services. Describe baseline, burst and recovery separately. "
+            : "";
+        String question = context + "Draft an RCA for " + id
             + ". Distinguish observed facts, uncertainty, alternative causes and verification."
             + " Cite event IDs and retrieved runbook chunks. Suggest reversible mitigation. "
             + "Potential impact: " + incident.exposed().stream().limit(4).toList()

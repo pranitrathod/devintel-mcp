@@ -23,6 +23,9 @@ public class IncidentAnalyzer implements IncidentService {
     private record Rule(String cause, List<String> signatures, String nextCheck) {}
 
     private static final List<Rule> RULES = List.of(
+        new Rule("Inventory concurrency limit reached",
+            List.of("capacity_rejected", "inventory http 503 count="),
+            "Compare rejected spans with concurrent stock lookups. Reduce concurrency and verify recovery."),
         new Rule("Database connection pool pressure",
             List.of("connection is not available", "connection pool exhausted", "hikaripool",
                 "pool utilization", "pending connections"),

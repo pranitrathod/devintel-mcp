@@ -2,7 +2,7 @@ package io.devintel.knowledgeservice.service.impl;
 
 import io.devintel.knowledgeservice.Chunker;
 import io.devintel.knowledgeservice.dao.KnowledgeDao;
-import io.devintel.knowledgeservice.dao.KnowledgeDao.LockedDocument;
+import io.devintel.knowledgeservice.dao.KnowledgeDao.DocumentSnapshot;
 import io.devintel.knowledgeservice.dto.DocumentReceipt;
 import io.devintel.knowledgeservice.dto.DocumentResponse;
 import io.devintel.knowledgeservice.dto.SearchHitResponse;
@@ -33,7 +33,10 @@ public class KnowledgeServiceImpl implements KnowledgeService {
     private final KnowledgeDao knowledgeDao;
     private final EmbeddingModel embeddingModel;
 
-    public KnowledgeServiceImpl(KnowledgeDao knowledgeDao, EmbeddingModel embeddingModel) {
+    private final IndexCommitter committer;
+
+    public KnowledgeServiceImpl(KnowledgeDao knowledgeDao, EmbeddingModel embeddingModel, IndexCommitter committer) {
+        this.committer = committer;
         this.knowledgeDao = knowledgeDao;
         this.embeddingModel = embeddingModel;
     }
@@ -60,26 +63,16 @@ public class KnowledgeServiceImpl implements KnowledgeService {
         return knowledgeDao.documents();
     }
 
-    /**
-     * Called by the Kafka consumer. A database row lock prevents concurrent
-     * deliveries from indexing the same document twice. All chunk writes and
-     * the READY transition commit together; exceptions roll back the work.
-     */
+    // Model calls can take seconds. Do them outside the database transaction.
     @Override
-    @Transactional
     public void index(UUID documentId) {
-        LockedDocument document = knowledgeDao.lock(documentId);
-        if (!PENDING.equals(document.status())) {
-            return; // Already processed or terminally failed.
-        }
+        DocumentSnapshot snapshot = knowledgeDao.read(documentId);
+        if (!PENDING.equals(snapshot.status())) return;
 
-        List<String> chunks = Chunker.split(document.body(), CHUNK_SIZE, CHUNK_OVERLAP);
-        for (int ordinal = 0; ordinal < chunks.size(); ordinal++) {
-            String chunkText = chunks.get(ordinal);
-            float[] embedding = embed("search_document: " + chunkText);
-            knowledgeDao.insertChunk(documentId, ordinal, chunkText, embedding);
-        }
-        knowledgeDao.markReady(documentId);
+        var chunks = Chunker.split(snapshot.body(), CHUNK_SIZE, CHUNK_OVERLAP).stream()
+            .map(text -> new IndexCommitter.Chunk(text, embed("search_document: " + text)))
+            .toList();
+        committer.publish(documentId, snapshot.body(), chunks);
     }
 
     /** Embed the question and return the closest stored document chunks. */

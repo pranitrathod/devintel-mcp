@@ -1,4 +1,6 @@
+import {TrafficLab} from './lab';
 import {LiveTelemetry} from './live';
+import {isTableQuestion} from './table-question';
 import {AskCode} from './ask';
 import {HealthReplay} from './health';
 import {Case,View,Graph,Unit,layout,impact} from './models';
@@ -10,12 +12,13 @@ import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { IncidentWorkspace } from './incident';
 interface Doc {id:string;title:string;status:string;created_at:string;}
 interface Answer {citationReview:string;answer:string;evidence:string;tool:string;}
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace,AskCode,HealthReplay,LiveTelemetry],templateUrl:'./app.html'})
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,IncidentWorkspace,AskCode,HealthReplay,LiveTelemetry,TrafficLab],templateUrl:'./app.html'})
 class App implements OnInit,OnDestroy {
   docs:Doc[]=[]; title=''; body=''; question='Why does HikariCP report connection timeouts?'; answer:Answer|null=null;
   busy=false; uploading=false; error=''; timer?:ReturnType<typeof setInterval>;
   constructor(private http:HttpClient){}
   Math=Math;
+  labEnabled=false;
   seed="";codeRef="feature/incident-intelligence";
   askAbout(q:string){this.seed=q;this.go("Ask DevIntel");}
   page='Live traffic'; light=false; demo=true; loading=true; loadError=''; views:View[]=[]; current!:Case;
@@ -23,9 +26,10 @@ class App implements OnInit,OnDestroy {
   token=''; repo=''; graph?:Graph; unit?:Unit; filter=''; affected:Unit[]=[]; report=false; generated?:Answer;
   omitted=""; sensitivity:View["sensitivity"]=[];
   point=-1; peak=0; line=''; ceiling=0;
-  routes:Record<string,string>={'#live':'Live traffic','#investigate':'Investigate','#health':'Service health','#ask':'Ask DevIntel','#code':'Code explorer','#incidents':'Incidents'};
+  routes:Record<string,string>={'#lab':'Traffic lab','#live':'Live traffic','#investigate':'Investigate','#health':'Service health','#ask':'Ask DevIntel','#code':'Code explorer','#incidents':'Incidents'};
   go(page:string){
     this.page=page;
+    if(page==='Knowledge')this.refresh();
     const hash=Object.keys(this.routes).find(k=>this.routes[k]===page);
     if(hash&&location.hash!==hash)history.pushState(null,'',hash);
     window.scrollTo(0,0);
@@ -37,11 +41,14 @@ class App implements OnInit,OnDestroy {
     this.loadError='';
     this.http.get<{demo:boolean,cases:View[]}>('/api/ai/cases').subscribe({next:data=>{
       this.demo=data.demo;this.views=data.cases;this.select(id||this.views[0].incident.id);this.loading=false;
-      if(!data.demo&&!this.timer){this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}
+      if(!data.demo&&!this.timer){
+        this.http.get<boolean>('/api/ai/lab/enabled').subscribe({next:on=>this.labEnabled=on,error:()=>this.labEnabled=false});
+        this.timer=setInterval(()=>{if(!document.hidden&&this.page==='Knowledge')this.refresh();},10000);}
     },error:()=>{this.loading=false;this.loadError='Incident feed unavailable. Check gateway and Redis connectivity.';}});
   }
   select(id:string){
-    const v=this.views.find(x=>x.incident.id===id)!;
+    const v=this.views.find(x=>x.incident.id===id);
+    if(!v){this.loadError='This incident is no longer in the recent list.';return;}
     this.sensitivity=v.sensitivity;this.omitted="";this.current=v.incident;this.related=v.related;this.map=layout(this.current);this.selected='';this.focus=[];this.showMetrics=false;this.report=false;this.generated=undefined;this.error='';
     this.point=-1;this.peak=Math.max(0,...this.current.latency.map(p=>p.millis));
     this.ceiling=Math.max(1200,Math.ceil(this.peak/500)*500);
@@ -59,7 +66,7 @@ class App implements OnInit,OnDestroy {
     (importing?this.http.post<Graph>(path,null,{params:{repo:this.repo},headers:this.headers}):this.http.get<Graph>(path))
       .subscribe({next:g=>{this.busy=false;this.codeRef=importing?"HEAD":"feature/incident-intelligence";this.graph=g;this.filter='';this.unit=undefined;
         const start=g.units.find(x=>x.name==='CaseController')||g.units.find(x=>x.routes.length)||g.units[0];if(start)this.inspect(start);
-      },error:()=>{this.busy=false;this.error='Cannot index repository. Check analyst access, GitHub availability and archive size.';}});
+      },error:e=>{this.busy=false;this.error=e.status===429?'Two imports are already running. Try again shortly.':'Cannot index repository. Check analyst access, GitHub availability and archive size.';}});
   }
   inspect(u:Unit){this.unit=u;this.affected=impact(this.graph!.units,u);}
   openUnit(name:string){const target=this.graph?.units.find(u=>u.name===name);if(target)this.inspect(target);}
@@ -81,7 +88,7 @@ class App implements OnInit,OnDestroy {
   ngOnDestroy(){clearInterval(this.timer);}
   refresh(){this.http.get<Doc[]>('/api/knowledge/documents').subscribe({next:d=>this.docs=d,error:()=>{}});}
   upload(){this.uploading=true;this.error='';this.http.post('/api/knowledge/documents',{title:this.title,text:this.body}).subscribe({next:()=>{this.title='';this.body='';this.uploading=false;this.refresh();},error:()=>{this.error='Upload failed. Check the knowledge service.';this.uploading=false;}});}
-  ask(){this.busy=true;this.error='';this.answer=null;this.http.post<Answer>('/api/ai/chat',{question:this.question}).subscribe({next:a=>{this.answer=a;this.busy=false;},error:()=>{this.error='Investigation failed. Check the MCP server and Ollama model.';this.busy=false;}});}
+  ask(){if(isTableQuestion(this.question)){this.askAbout(this.question);return;}this.busy=true;this.error='';this.answer=null;this.http.post<Answer>('/api/ai/chat',{question:this.question}).subscribe({next:a=>{this.answer=a;this.busy=false;},error:()=>{this.error='Investigation failed. Check the MCP server and Ollama model.';this.busy=false;}});}
   get ready(){return this.docs.filter(d=>d.status==='READY').length;}
 }
 bootstrapApplication(App,{providers:[provideHttpClient()]}).catch(console.error);

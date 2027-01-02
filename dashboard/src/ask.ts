@@ -1,10 +1,13 @@
-import {Component,Input,OnChanges} from '@angular/core';
+import {CommonModule} from '@angular/common';
+import {isTableQuestion,TableAnswer} from './table-question';
+import {Subscription} from 'rxjs';
+import {Component,Input,OnChanges,OnDestroy} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {HttpClient} from '@angular/common/http';
 import {Graph,Fact,key,searchCode,describe} from './models';
 
-@Component({selector:'ask-code',standalone:true,imports:[FormsModule],templateUrl:'./ask.html'})
-export class AskCode implements OnChanges {
+@Component({selector:'ask-code',standalone:true,imports:[FormsModule,CommonModule],templateUrl:'./ask.html'})
+export class AskCode implements OnChanges,OnDestroy {
   @Input({required:true}) graph!:Graph;
   @Input() demo=true;
   @Input() token='';
@@ -13,7 +16,55 @@ export class AskCode implements OnChanges {
   question=''; submitted=''; key=key;describe=describe;
   result:ReturnType<typeof searchCode>=[];
   ai='';pending=false;revision=0;
+  table?:TableAnswer;
+  tableError='';
+  reading=false;
+  watching=false;
+  runbook?:{answer:string,evidence:string,citationReview:string};
+  private timer?:ReturnType<typeof setInterval>;
+  private query?:Subscription;
   constructor(private http:HttpClient){}
+  ngOnDestroy(){this.query?.unsubscribe();this.watch(false);}
+  watch(enabled:boolean){
+    clearInterval(this.timer);
+    this.watching=enabled;
+    if(enabled)this.timer=setInterval(()=>{
+      if(!document.hidden&&!this.reading&&this.table)this.preview(this.submitted);
+    },15000);
+  }
+  askRunbooks(){
+    if(!this.question.trim()||this.demo)return;
+    if(isTableQuestion(this.question)){this.run(this.question);return;}
+    this.reset(this.question);
+    this.pending=true;
+    this.query=this.http.post<{answer:string,evidence:string,citationReview:string}>('/api/ai/chat',
+      {question:this.submitted},{headers:{Authorization:'Bearer '+this.token}}).subscribe({
+        next:r=>{this.pending=false;this.runbook=r;},
+        error:e=>{this.pending=false;this.ai=e.status===422?'No indexed runbook evidence. Add a relevant document in Knowledge.':'Runbook search unavailable. Check MCP and Ollama.';}
+      });
+  }
+  get columns(){return Object.keys(this.table?.rows[0]||{});}
+  get tables(){return this.demo?['gateway_samples']:['gateway_samples','documents','chunks','ingestion_outbox','ingestion_dead_letters'];}
+
+  preview(q:string){
+    this.reading=true;
+    this.query=this.http.post<TableAnswer>('/api/ai/tables/ask',{question:q},{
+      headers:this.token&&!this.demo?{Authorization:'Bearer '+this.token}:{}
+    }).subscribe({
+      next:data=>{this.table=data;this.reading=false;},
+      error:failure=>{
+        this.reading=false;
+        const messages:Record<number,string>={
+          400:'Unsupported query. Try “Show traffic by route in the last 15 minutes” or “Count rows in gateway_samples”. Custom filters and raw SQL are unavailable.',
+          403:this.demo?'This table requires the local stack and an analyst token. Try gateway_samples here.':'Enter a valid analyst token in the header and try again.',
+          404:'No matching table. Select a listed DevIntel table below. Imported repositories provide code only.',
+          502:'The knowledge database could not be reached. Check the knowledge service and its analyst configuration.'
+        };
+        this.watch(false);this.table=undefined;
+        this.tableError=messages[failure.status]||'Could not retrieve rows. Please retry.';
+      }
+    });
+  }
   ngOnChanges(){
     const first=this.graph.units.flatMap(u=>u.routes).find(r=>r.mapping==='POST /api/knowledge/documents')?.mapping;
     if(!this.submitted||this.initial&&this.initial!==this.submitted&&this.question===''){
@@ -25,8 +76,15 @@ export class AskCode implements OnChanges {
     if(defaultRepo)return ['Which tables does POST /api/knowledge/documents write to?','Trace GET /api/ai/telemetry/live','Explain KnowledgeServiceImpl.java','Trace POST /api/knowledge/search','Where is Kafka used?'];
     return [...this.graph.units.flatMap(u=>u.routes.map(r=>'Trace '+r.mapping)).slice(0,3),...this.graph.units.slice(0,2).map(u=>'Explain '+u.name)];
   }
-  run(q:string){
+  reset(q:string){
+    this.watch(false);this.runbook=undefined;
     this.revision++;this.pending=false;this.ai='';this.question=q;this.submitted=q.trim();
+    this.query?.unsubscribe();
+    this.table=undefined;this.tableError='';this.reading=false;this.result=[];
+  }
+  run(q:string){
+    this.reset(q);
+    if(isTableQuestion(this.submitted)){this.preview(this.submitted);return;}
     this.result=searchCode(this.graph,this.submitted);
   }
   get rows(){return this.result.flatMap(({fact})=>fact.data.map(a=>({...a,fact})));}

@@ -20,6 +20,11 @@ public class AccessPolicy extends OncePerRequestFilter {
         return demo;
     }
 
+    public boolean authorized(String header) {
+        return token.length() >= 24 && MessageDigest.isEqual(
+            ("Bearer " + token).getBytes(StandardCharsets.UTF_8), header.getBytes(StandardCharsets.UTF_8));
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)
         throws IOException,ServletException {
@@ -29,7 +34,7 @@ public class AccessPolicy extends OncePerRequestFilter {
         res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'");
         String path=req.getRequestURI();
         boolean read=req.getMethod().equals("GET") || req.getMethod().equals("HEAD");
-        boolean analysis = path.equals("/api/ai/incidents/investigate") && requestIsJsonPost(req);
+        boolean analysis = (path.equals("/api/ai/incidents/investigate") || path.equals("/api/ai/tables/ask")) && requestIsJsonPost(req);
         if (demo && analysis) {
             if (req.getContentLengthLong() < 0 || req.getContentLengthLong() > 32768) {
                 reject(res, 413, "PAYLOAD_TOO_LARGE", "The request exceeds the allowed size.");
@@ -40,9 +45,8 @@ public class AccessPolicy extends OncePerRequestFilter {
         if(demo && !analysis && (!read || !(path.matches("/(|index.html|[a-zA-Z0-9.-]+\\.(js|css)|actuator/health|api/ai/(code|cases|telemetry/live))")))){
             reject(res, 403, "FORBIDDEN", "This operation is not permitted.");return;
         }
-        if(!read && !path.equals("/api/ai/incidents/investigate") && !path.equals("/api/ai/chat")){
-            if(token.length()<24 || !MessageDigest.isEqual(("Bearer "+token).getBytes(StandardCharsets.UTF_8),
-                    String.valueOf(req.getHeader("Authorization")).getBytes(StandardCharsets.UTF_8))){
+        if(!read && !analysis && !path.equals("/api/ai/incidents/investigate") && !path.equals("/api/ai/chat")){
+            if(!authorized(String.valueOf(req.getHeader("Authorization")))) {
                 reject(res, 403, "FORBIDDEN", "This operation is not permitted.");return;
             }
         }

@@ -4,6 +4,7 @@ import io.devintel.knowledgeservice.dao.KnowledgeDao;
 import io.devintel.knowledgeservice.dto.SearchRequest;
 import io.devintel.knowledgeservice.dto.UploadDocumentRequest;
 import io.devintel.knowledgeservice.service.impl.KnowledgeServiceImpl;
+import io.devintel.knowledgeservice.service.impl.IndexCommitter;
 import io.devintel.knowledgeservice.exception.InvalidKnowledgeRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class KnowledgeRequestValidationTest {
     void setUp() {
         dao = mock(KnowledgeDao.class);
         model = mock(EmbeddingModel.class);
-        service = new KnowledgeServiceImpl(dao, model);
+        service = new KnowledgeServiceImpl(dao, model, new IndexCommitter(dao));
     }
 
     @Test

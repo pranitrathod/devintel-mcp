@@ -36,7 +36,7 @@ class JpaKnowledgeDaoTest {
     }
 
     @Test
-    void mapsLockedDocumentAndRejectsMissingDocument() {
+    void mapsDocumentSnapshotAndRejectsMissingDocument() {
         UUID id = UUID.randomUUID();
         when(documents.findForUpdate(id)).thenReturn(Optional.of(new DocumentEntity(id, "title", "body")));
         assertEquals("body", dao.lock(id).body());

@@ -53,10 +53,17 @@ public class JpaKnowledgeDao implements KnowledgeDao {
     }
 
     @Override
-    public LockedDocument lock(UUID id) {
+    public DocumentSnapshot read(UUID id) {
+        DocumentEntity document = documentRepository.findById(id)
+            .orElseThrow(() -> new DocumentNotFoundException(id));
+        return new DocumentSnapshot(document.getBody(), document.getStatus());
+    }
+
+    @Override
+    public DocumentSnapshot lock(UUID id) {
         DocumentEntity document = documentRepository.findForUpdate(id)
             .orElseThrow(() -> new DocumentNotFoundException(id));
-        return new LockedDocument(document.getBody(), document.getStatus());
+        return new DocumentSnapshot(document.getBody(), document.getStatus());
     }
 
     @Override

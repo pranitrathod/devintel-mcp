@@ -1,0 +1,5 @@
+server.port: 8090
+management.tracing.sampling.probability: 1.0
+management.tracing.propagation.type: w3c
+server.tomcat.threads.max: 32
+spring.mvc.log-resolved-exception: false

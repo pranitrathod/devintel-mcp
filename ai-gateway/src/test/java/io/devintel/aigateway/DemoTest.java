@@ -20,8 +20,9 @@ class DemoTest {
            .andExpect(header().string("X-Frame-Options","DENY"));
         mvc.perform(get("/api/ai/code")).andExpect(status().isOk())
            .andExpect(jsonPath("$.units[?(@.name=='CaseController')]").isNotEmpty());
-        for(String path:java.util.List.of("/api/ai/chat","/api/ai/cases","/api/ai/code","/api/ai/incidents/investigate"))
+        for(String path:java.util.List.of("/api/ai/lab/runs","/api/ai/chat","/api/ai/cases","/api/ai/code","/api/ai/incidents/investigate"))
             mvc.perform(post(path)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/ai/lab/enabled")).andExpect(status().isForbidden());
         mvc.perform(get("/actuator/info")).andExpect(status().isForbidden());
     }
 }

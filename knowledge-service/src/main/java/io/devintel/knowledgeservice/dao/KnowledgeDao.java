@@ -6,12 +6,13 @@ import io.devintel.knowledgeservice.dto.DocumentResponse;
 import io.devintel.knowledgeservice.dto.SearchHitResponse;
 
 public interface KnowledgeDao {
-    record LockedDocument(String body, String status) {}
+    record DocumentSnapshot(String body, String status) {}
 
     void insertDocument(UUID id, String title, String body);
     void enqueue(UUID id);
     List<DocumentResponse> documents();
-    LockedDocument lock(UUID id);
+    DocumentSnapshot read(UUID id);
+    DocumentSnapshot lock(UUID id);
     void insertChunk(UUID id, int ordinal, String text, float[] embedding);
     void markReady(UUID id);
     List<SearchHitResponse> nearest(float[] embedding, int limit);

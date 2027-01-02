@@ -10,11 +10,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.Semaphore;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 
 @Service
 public class RepositoryServiceImpl implements RepositoryService {
+    private final Semaphore importSlots = new Semaphore(2);
     private final CodeGraph analyzer;
     private final GitHubArchiveClient github;
     private final Graph snapshot;
@@ -31,9 +35,13 @@ public class RepositoryServiceImpl implements RepositoryService {
     }
 
     @Override
-    public synchronized Graph ingest(String repository) {
-        List<Source> sources = github.fetch(repository);
-        return analyzer.analyze(repository, sources);
+    public Graph ingest(String repository) {
+        if (!importSlots.tryAcquire()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+        try {
+            return analyzer.analyze(repository, github.fetch(repository));
+        } finally {
+            importSlots.release();
+        }
     }
 
     private List<Source> loadSnapshot() throws IOException {
